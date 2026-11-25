@@ -1,375 +1,84 @@
-# Implantação em VPS
+# Implantação do ecossistema CORZ
 
-Guia para colocar o site no ar em um servidor próprio. Do zero ao HTTPS
-funcionando leva cerca de 40 minutos.
+## Verificação local
 
-A pilha é: **Caddy** na frente resolvendo HTTPS → **Next.js** →
-**PostgreSQL**. Tudo em contêineres, subindo com um comando.
+Use Node 24 e rode os comandos a partir de `corz-site`. Os cinco ZIPs de referência ficam fora do contexto do Docker.
 
----
-
-## O que contratar
-
-Qualquer VPS com **Ubuntu 24.04 LTS**, 2 vCPU e 4 GB de RAM. Na Hostinger
-é o plano KVM 2, cerca de R$ 35/mês.
-
-Dá para rodar com 1 vCPU e 2 GB, mas o `docker compose build` fica no
-limite de memória e pode ser interrompido pelo sistema. Se for esse o
-caso, veja "Build em máquina pequena" no final.
-
-Anote o **IP do servidor** que a hospedagem fornecer.
-
----
-
-## 1. Apontar o domínio
-
-Faça isto **antes** de subir a aplicação: o Caddy só consegue emitir o
-certificado depois que o DNS já resolve para o servidor, e a propagação
-leva alguns minutos.
-
-No painel do seu registrador (Registro.br ou onde o `corz.com.br` está),
-crie dois registros:
-
-| Tipo | Nome | Valor |
-|---|---|---|
-| A | `@` | IP do servidor |
-| A | `www` | IP do servidor |
-
-Confira daqui a alguns minutos:
-
-```bash
-nslookup corz.com.br
+```sh
+npm ci
+npm run lint
+npx tsc --noEmit
+npm run test:unit
+npm run build
+npm audit --omit=dev
 ```
 
-Só siga quando o IP correto aparecer.
+Na base importada, o ESLint registrou 14 avisos de variáveis e imports não usados em componentes públicos. A imagem web antiga retornava `drizzle-kit: not found` ao tentar migrar um banco vazio. A imagem de operações inclui as dependências do Drizzle e os scripts de manutenção. Na primeira atualização de dependências, a auditoria do lockfile de produção caiu de seis alertas para zero.
 
-> **Atenção:** isso tira o site atual do ar assim que propagar. Se
-> preferir testar antes, aponte primeiro um subdomínio como
-> `novo.corz.com.br`, valide tudo, e só depois mova o domínio principal.
+### Serviços descartáveis
 
----
+```sh
+docker run --rm -d --name corz-pg-teste \
+  -p 127.0.0.1:55432:5432 -e POSTGRES_USER=corz_teste \
+  -e POSTGRES_PASSWORD=corz_local_teste -e POSTGRES_DB=corz_teste postgres:16-alpine
+docker exec corz-pg-teste pg_isready -U corz_teste -d corz_teste
+docker run --rm -d --name corz-mailpit-teste \
+  -p 127.0.0.1:51025:1025 -p 127.0.0.1:58025:8025 axllent/mailpit
+docker build -t corz-sftp-teste tests/fixtures/sftp
+docker run --rm -d --name corz-sftp-teste -p 127.0.0.1:52222:2222 corz-sftp-teste
 
-## 2. Preparar o servidor
+export CORZ_TESTE_DATABASE_URL=postgresql://corz_teste:corz_local_teste@127.0.0.1:55432/corz_teste
+export CORZ_TESTE_SMTP_PORTA=51025 CORZ_TESTE_MAILPIT_URL=http://127.0.0.1:58025
+export CORZ_TESTE_SFTP_PORTA=52222 CORZ_TESTE_SFTP_USUARIO=corzteste CORZ_TESTE_SFTP_DIRETORIO=/curriculos
+export CORZ_TESTE_SFTP_CHAVE_PRIVADA_BASE64="$(docker exec corz-sftp-teste base64 -w 0 /tmp/corz_id)"
+export CORZ_TESTE_SFTP_HOST_FINGERPRINT="$(docker exec corz-sftp-teste ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub | cut -d ' ' -f 2)"
 
-Acesse por SSH:
-
-```bash
-ssh root@IP_DO_SERVIDOR
+DATABASE_URL="$CORZ_TESTE_DATABASE_URL" npm run db:migrar
+npx playwright install chromium
+CORZ_TESTE_STANDALONE=1 npm run test:integration
+CORZ_TESTE_E2E_STANDALONE=1 npm run test:e2e
 ```
 
-### Atualizar e criar um usuário sem privilégios
+Em PowerShell, defina as mesmas variáveis com `$env:NOME = 'valor'` e use `$env:DATABASE_URL = $env:CORZ_TESTE_DATABASE_URL` antes da migração. A bateria exige usuário e banco terminados em `_teste` por loopback. A integração do Salesforce usa um servidor HTTP simulado local. O Playwright inicia o aplicativo em `127.0.0.1:3015` e usa subdomínios de `.localhost` para os três hosts externos. As opções de standalone reutilizam o mesmo artefato gerado por `npm run build`.
 
-Trabalhar como root o tempo todo transforma qualquer erro de digitação em
-um incidente.
+## Serviços no EasyPanel
 
-```bash
-apt update && apt upgrade -y
-adduser corz
-usermod -aG sudo corz
+1. Crie um PostgreSQL persistente na rede privada do projeto. Use um banco separado para homologação e outro para produção.
+2. Prepare as duas imagens a partir do mesmo commit. O App web usa o alvo `producao` e escuta na porta interna 3000. O alvo `operacoes` é executado sob demanda na mesma rede privada.
+3. Monte o mesmo volume persistente em `/app/midia` nas duas imagens. O usuário `node` tem UID 1000. Preserve a propriedade e as permissões na restauração.
+4. Configure TLS no proxy do EasyPanel e associe os quatro domínios do ambiente ao App. O proxy deve preservar o `Host` público, substituir os cabeçalhos de encaminhamento recebidos e manter o PostgreSQL e o Node na rede privada.
+5. Injete as variáveis de `.env.producao.exemplo`. A URL em `DATABASE_URL` aponta para o PostgreSQL interno. Defina `CORZ_AMBIENTE=homologacao` e as quatro `CORZ_ORIGEM_*` de teste. Ao promover a mesma imagem, use `CORZ_AMBIENTE=producao` e as origens oficiais. O proxy aplica a política de indexação em execução.
+6. Antes de subir o App pela primeira vez, rode a migração, a carga inicial e a criação da conta administrativa. O primeiro acesso exige a configuração de 2FA.
+
+```sh
+docker build --target operacoes -t corz-operacoes:versao .
+docker build --target producao -t corz-web:versao .
+
+# Execute dentro do alvo operacoes, com DATABASE_URL e o volume configurados.
+npm run db:migrar
+npm run semear
+npm run usuario -- criar "Nome do administrador" admin@corz.com.br admin
 ```
 
-### Chave SSH em vez de senha
+A imagem pode ser construída sem credenciais externas. O teste de prontidão do App consulta `http://127.0.0.1:3000/api/saude`; a resposta esperada é HTTP 200 com `banco: "ok"`. Ao atualizar, aplique as migrações antes de trocar a imagem web. O Compose local fornece PostgreSQL, imagens e a rede para verificações. A opção Caddy fica no perfil `caddy` para instalações que o utilizem.
 
-No **seu computador** (PowerShell), gere e envie a chave:
+### Integrações
 
-```powershell
-ssh-keygen -t ed25519 -C "corz"
-type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh corz@IP_DO_SERVIDOR "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys"
-```
+- **SFTP.** Configure uma conta restrita a um diretório dedicado aos currículos, com escrita para o usuário da aplicação. Defina o caminho absoluto remoto, a chave privada em Base64 e a impressão digital `SHA256:...` da chave do servidor obtida por um canal confiável. Inclua a senha da chave quando existir.
+- **SMTP.** Configure uma conta com TLS para convites, recuperação, materiais, chamados e avisos. Em **Integrações**, informe os destinatários de candidatura, incluindo o RH, antes de ativar o envio. Por padrão os avisos de novas candidaturas começam desativados. O RH precisa de usuário com permissão de currículos para abrir os registros.
+- **Salesforce.** Use o My Domain e OAuth Client Credentials da organização do ambiente. Crie no objeto Lead um campo de texto de pelo menos 36 caracteres com os atributos **External ID** e **Unique**, e use seu nome de API em `SALESFORCE_EXTERNAL_ID`. O usuário de integração precisa consultar a descrição de Lead e criar ou atualizar os campos mapeados pelo painel. Rode **Testar conexão** em homologação e de novo em produção antes de habilitar o envio automático. [Referência do upsert por External ID](https://developer.salesforce.com/docs/platform/api-rest/guide/resources-sobject-upsert-patch.html)
 
-Teste em uma janela nova — `ssh corz@IP_DO_SERVIDOR` deve entrar sem pedir
-senha. **Só depois de confirmar que funciona**, desligue o acesso por
-senha no servidor:
+### Agendamento
 
-```bash
-sudo nano /etc/ssh/sshd_config
-```
+No EasyPanel, agende os dois endpoints no host institucional a cada cinco minutos. Envie `Authorization: Bearer <CRON_SEGREDO>` no cabeçalho e monitore os códigos e os resultados da execução.
 
-Ajuste estas três linhas e salve:
+| Método e caminho | Trabalho |
+| --- | --- |
+| `GET /api/cron/publicar` | Publica artigos agendados e atualiza a vitrine |
+| `POST /api/cron/notificacoes` | Processa a fila SMTP, retoma pendências de currículos, aplica retenção e processa os leads do Salesforce |
 
-```
-PermitRootLogin no
-PasswordAuthentication no
-PubkeyAuthentication yes
-```
+## Backup, restauração e publicação
 
-```bash
-sudo systemctl restart ssh
-```
+Mantenha backups do PostgreSQL, do volume de mídia, do diretório privado SFTP e das chaves de configuração que permitem ler os dados. Em homologação, restaure os três armazenamentos do mesmo ponto da operação. Confira um material privado com o link temporário e um currículo com a referência SFTP original. Simule o retorno com uma imagem anterior compatível com o esquema. Quando o esquema exigir retorno, restaure em conjunto os três armazenamentos e a imagem correspondente.
 
-> Não feche a sessão atual antes de abrir uma nova e confirmar que ainda
-> consegue entrar. É o jeito mais comum de se trancar para fora do próprio
-> servidor.
-
-### Firewall
-
-```bash
-sudo ufw allow OpenSSH
-sudo ufw allow 80/tcp
-sudo ufw allow 443/tcp
-sudo ufw --force enable
-sudo ufw status
-```
-
-Só três portas abertas. O PostgreSQL nunca é publicado — os contêineres
-falam entre si por uma rede interna que não existe fora do servidor.
-
-### Bloqueio de tentativas de invasão
-
-```bash
-sudo apt install -y fail2ban
-sudo systemctl enable --now fail2ban
-```
-
----
-
-## 3. Instalar o Docker
-
-```bash
-curl -fsSL https://get.docker.com | sudo sh
-sudo usermod -aG docker corz
-```
-
-Saia e entre de novo no SSH para o grupo valer. Confira:
-
-```bash
-docker --version
-docker compose version
-```
-
----
-
-## 4. Subir o site
-
-```bash
-sudo mkdir -p /opt/corz && sudo chown corz:corz /opt/corz
-cd /opt/corz
-```
-
-Envie o projeto. Do **seu computador**:
-
-```powershell
-scp C:\caminho\site-corz.zip corz@IP_DO_SERVIDOR:/opt/corz/
-```
-
-De volta no servidor:
-
-```bash
-cd /opt/corz
-sudo apt install -y unzip
-unzip site-corz.zip && mv corz/* corz/.[!.]* . 2>/dev/null; rmdir corz
-```
-
-### Criar o arquivo de configuração
-
-```bash
-cp .env.producao.exemplo .env
-```
-
-Gere os quatro segredos — **um comando por vez**, cada um produz um valor
-diferente:
-
-```bash
-echo "POSTGRES_PASSWORD=$(openssl rand -base64 32)"
-echo "SESSAO_SEGREDO=$(openssl rand -base64 48)"
-echo "CIFRA_SEGREDO=$(openssl rand -base64 32)"
-echo "CRON_SEGREDO=$(openssl rand -base64 32)"
-```
-
-Abra o `.env` e cole cada valor no campo correspondente, ajustando também
-o domínio e o e-mail:
-
-```bash
-nano .env
-```
-
-```
-DOMINIO=corz.com.br
-NEXT_PUBLIC_SITE_URL=https://corz.com.br
-EMAIL_TLS=ti@corz.com.br
-```
-
-Proteja o arquivo — ele contém as chaves do sistema inteiro:
-
-```bash
-chmod 600 .env
-```
-
-### Construir e subir
-
-```bash
-docker compose build
-docker compose up -d
-```
-
-A primeira construção demora de 3 a 8 minutos. Acompanhe:
-
-```bash
-docker compose ps
-docker compose logs -f site
-```
-
-### Preparar o banco
-
-```bash
-docker compose exec site npx drizzle-kit migrate
-docker compose exec site npx tsx scripts/semear.ts
-docker compose exec site npx tsx scripts/usuario.ts criar "Luiz Schorn Coimbra" luiz@corz.com.br ADMIN
-```
-
-O último comando imprime a senha do painel. **Copie agora** — ela não é
-mostrada de novo.
-
-### Conferir
-
-Abra `https://corz.com.br`. O certificado é emitido automaticamente no
-primeiro acesso; se der erro de HTTPS, espere um minuto e recarregue.
-
-```bash
-curl -I https://corz.com.br
-docker compose exec site wget -qO- http://127.0.0.1:3000/api/saude
-```
-
-Deve responder `{"ok":true,"banco":"ok",...}`.
-
----
-
-## 5. Backup automático
-
-```bash
-chmod +x scripts/backup.sh
-./scripts/backup.sh
-```
-
-Se gerou o arquivo em `backups/`, agende para todo dia às 3h:
-
-```bash
-crontab -e
-```
-
-Acrescente:
-
-```
-0 3 * * * cd /opt/corz && ./scripts/backup.sh >> backups/backup.log 2>&1
-```
-
-Guarda 14 dias e apaga o resto sozinho.
-
-**Teste a restauração pelo menos uma vez por trimestre.** O passo a passo
-está comentado no fim do `scripts/backup.sh`. Backup que nunca foi
-restaurado não é backup — é uma suposição. Vocês dizem isso aos clientes;
-vale para casa também.
-
-Melhor ainda: copie os dumps para fora do servidor. Um backup que mora no
-mesmo disco do banco não protege contra a perda do disco.
-
----
-
-## 6. Atualizar o site depois
-
-Quando houver alteração no código:
-
-```bash
-cd /opt/corz
-# envie os arquivos novos, então:
-docker compose build site
-docker compose up -d site
-```
-
-Só o contêiner do site reinicia. O banco continua rodando e nenhum dado é
-tocado. A parada dura poucos segundos.
-
-Se a alteração mexeu no banco:
-
-```bash
-docker compose exec site npx drizzle-kit migrate
-```
-
----
-
-## Comandos do dia a dia
-
-| Situação | Comando |
-|---|---|
-| Ver o que está rodando | `docker compose ps` |
-| Acompanhar os registros | `docker compose logs -f site` |
-| Reiniciar tudo | `docker compose restart` |
-| Parar tudo | `docker compose down` |
-| Subir de novo | `docker compose up -d` |
-| Backup agora | `./scripts/backup.sh` |
-| Listar contas do painel | `docker compose exec site npx tsx scripts/usuario.ts listar` |
-| Nova senha para alguém | `docker compose exec site npx tsx scripts/usuario.ts senha email@corz.com.br` |
-| Desativar uma conta | `docker compose exec site npx tsx scripts/usuario.ts desativar email@corz.com.br` |
-| Publicar agendados na mão | `docker compose exec site npx tsx scripts/publicar-agendados.ts` |
-| Espaço em disco | `df -h && docker system df` |
-| Limpar imagens antigas | `docker system prune -af` |
-
----
-
-## Quando algo dá errado
-
-**O HTTPS não é emitido**
-O DNS ainda não propagou ou a porta 80 está fechada. Confira com
-`nslookup corz.com.br` e `sudo ufw status`. Veja o motivo em
-`docker compose logs proxy`.
-
-**`502 Bad Gateway`**
-O site subiu mas ainda não está pronto, ou caiu. `docker compose logs site`
-mostra a causa. Quase sempre é `DATABASE_URL` errado no `.env`.
-
-**O contêiner do site reinicia sem parar**
-Alguma variável obrigatória está faltando. Os registros dizem qual:
-`docker compose logs --tail 50 site`.
-
-**O build é interrompido sem mensagem**
-Falta de memória. Veja "Build em máquina pequena", abaixo.
-
-**Esqueci a senha do painel**
-```bash
-docker compose exec site npx tsx scripts/usuario.ts senha luiz@corz.com.br
-```
-
-**Perdi o acesso ao 2FA**
-Use um dos códigos de recuperação salvos na ativação. Se não tiver
-nenhum, um administrador desativa pelo banco:
-```bash
-docker compose exec banco psql -U corz -d corz -c "update usuarios set dois_fatores=false, segredo_2fa=null where email='luiz@corz.com.br';"
-```
-
-**Preciso voltar um backup**
-```bash
-gunzip -c backups/corz_ARQUIVO.sql.gz | docker compose exec -T banco psql -U corz -d corz
-```
-
----
-
-## Build em máquina pequena
-
-Em VPS de 1 vCPU e 2 GB, o `docker compose build` pode ser interrompido
-por falta de memória. Duas saídas:
-
-**Ativar memória de troca** (mais simples):
-```bash
-sudo fallocate -l 2G /swapfile
-sudo chmod 600 /swapfile
-sudo mkswap /swapfile && sudo swapon /swapfile
-echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
-```
-
-**Ou construir no seu computador** e enviar a imagem pronta:
-```powershell
-docker build --build-arg NEXT_PUBLIC_SITE_URL=https://corz.com.br -t corz-site .
-docker save corz-site | ssh corz@IP "docker load"
-```
-
----
-
-## Depois que estiver no ar
-
-- [ ] Ativar o 2FA em todas as contas do painel
-- [ ] Configurar os redirecionamentos 301 das URLs antigas (ver `MIGRACAO.md`)
-- [ ] Enviar o sitemap ao Google Search Console
-- [ ] Copiar os backups para fora do servidor
-- [ ] Testar uma restauração
-- [ ] Monitorar `https://corz.com.br/api/saude` pelo monitoramento da CORZ: o site
-      da casa merece a mesma vigilância que vocês vendem
+Homologue em HTTPS com os seis cargos, incluindo teste SMTP com os avisos de candidatura ligados e desligados, Salesforce, download do checklist e PDF direto com `X-Robots-Tag: noindex`. Após aceite, DNS, TLS e segredos confirmados, promova uma única imagem web. Verifique saúde, sessão, publicação, formulários, bio, cartões e currículos no ambiente publicado.

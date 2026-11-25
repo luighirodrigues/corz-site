@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef } from "react";
 import { clsx } from "clsx";
-import FormularioDownload, { chaveLiberado, IconeBaixar } from "@/components/blocos/FormularioDownload";
+import FormularioDownload, { IconeBaixar } from "@/components/blocos/FormularioDownload";
 import type { Material } from "@/conteudo/materiais";
 
 /**
@@ -14,20 +14,15 @@ export default function MaterialDownload({
   variante,
 }: {
   material: Material;
-  variante: "bloco" | "lateral";
+  variante: "bloco" | "lateral" | "catalogo";
 }) {
   const janela = useRef<HTMLDialogElement>(null);
-  /* Muda a cada abertura: o formulário volta limpo, ou já liberado para
-     quem preencheu antes neste navegador. */
-  const [abertura, setAbertura] = useState({ n: 0, liberado: false });
+  const idTitulo = useId();
 
   function abrir() {
-    setAbertura((a) => ({ n: a.n + 1, liberado: Boolean(localStorage.getItem(chaveLiberado(material.slug))) }));
-    document.documentElement.style.overflow = "hidden";
     janela.current?.showModal();
   }
   const fechar = () => janela.current?.close();
-  const idTitulo = `material-${variante}-${material.slug}`;
 
   const botao = (claro: boolean, cheio = false) => (
     <button
@@ -61,6 +56,17 @@ export default function MaterialDownload({
             <div className="mt-5">{botao(true)}</div>
           </div>
         </aside>
+      ) : variante === "catalogo" ? (
+        <article className="flex flex-col overflow-hidden rounded-[14px] border border-petroleo/14 bg-branco">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={material.capa} alt="" loading="lazy" className="aspect-[16/9] w-full object-cover" />
+          <div className="flex flex-1 flex-col p-6 sm:p-7">
+            <p className="text-sm text-[#3F39BD]">{material.formato}</p>
+            <h2 className="mt-2 font-display text-2xl font-bold leading-tight tracking-[-0.03em] text-tinta-900">{material.titulo}</h2>
+            <p className="mt-3 text-tinta-900/65">{material.descricao}</p>
+            <div className="mt-auto pt-6">{botao(false)}</div>
+          </div>
+        </article>
       ) : (
         <div className="overflow-hidden rounded-[10px] border border-petroleo/14 bg-branco">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -78,7 +84,6 @@ export default function MaterialDownload({
       <dialog
         ref={janela}
         aria-labelledby={idTitulo}
-        onClose={() => (document.documentElement.style.overflow = "")}
         onClick={(e) => e.target === janela.current && fechar()}
         className="m-auto w-[calc(100%-2.5rem)] max-w-[600px] rounded-[16px] bg-branco p-0 text-tinta-900 backdrop:bg-tinta-950/60 backdrop:backdrop-blur-sm"
       >
@@ -94,27 +99,14 @@ export default function MaterialDownload({
             </svg>
           </button>
 
-          {!abertura.liberado && (
-            <div className="mb-6 flex items-center gap-4 pr-10">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={material.capa} alt="" className="h-[62px] w-[88px] flex-none rounded-[8px] object-cover" />
-              <div>
-                <p id={idTitulo} className="font-display text-[1.3125rem] font-bold leading-tight tracking-[-0.02em]">
-                  {material.titulo}
-                </p>
-                <p className="mt-1 text-[0.9375rem] text-tinta-900/60">Preencha para baixar o PDF.</p>
-              </div>
-            </div>
-          )}
-
-          <div className={abertura.liberado ? "pt-4" : undefined}>
-            <FormularioDownload
-              key={abertura.n}
-              material={material}
-              liberadoInicial={abertura.liberado}
-              idTitulo={abertura.liberado ? idTitulo : undefined}
-            />
+          <div className="mb-6 flex items-center gap-4 pr-10">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={material.capa} alt="" loading="lazy" className="h-[62px] w-[88px] flex-none rounded-[8px] object-cover" />
+            <h2 id={idTitulo} className="font-display text-[1.3125rem] font-bold leading-tight tracking-[-0.02em]">
+              {material.titulo}
+            </h2>
           </div>
+          <FormularioDownload material={material} />
         </div>
       </dialog>
     </>

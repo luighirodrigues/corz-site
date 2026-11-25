@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { site } from "@/conteudo/site";
-import { DOMINIO_CANONICO, INDEXAVEL } from "@/lib/constantes";
+import { origemOficial } from "@/lib/dominios";
 
-export const URL_BASE = site.url.replace(/\/$/, "");
+export const URL_BASE = origemOficial("site");
 
 /**
  * Nome do site como ele deve aparecer no resultado de busca e no cartão
@@ -25,8 +25,6 @@ export const NOME_DO_SITE =
  * vários raspadores de preview desistem antes de baixar meio megabyte.
  */
 export const IMAGEM_CARTAO = "/marca/og-corz.jpg";
-
-export { DOMINIO_CANONICO, INDEXAVEL };
 
 export function abs(caminho = "/") {
   return `${URL_BASE}${caminho.startsWith("/") ? caminho : `/${caminho}`}`;
@@ -86,19 +84,7 @@ export function metadados({
       // layout por inteiro, e o feed sumiria de todas as páginas.
       types: { "application/rss+xml": [{ url: abs("/blog/rss.xml"), title: "Blog da CORZ" }] },
     },
-    robots: noindex || !INDEXAVEL
-      ? { index: false, follow: false, nocache: true }
-      : {
-          index: true,
-          follow: true,
-          googleBot: {
-            index: true,
-            follow: true,
-            "max-image-preview": "large",
-            "max-snippet": -1,
-            "max-video-preview": -1,
-          },
-        },
+    ...(noindex ? { robots: { index: false, follow: false, nocache: true } } : {}),
     openGraph: {
       type: tipo,
       url,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { clsx } from "clsx";
 import { Rotulo } from "@/components/sistema/primitivos";
 import { marcarConversao } from "@/components/sistema/Medicao";
@@ -45,20 +45,25 @@ export default function FormularioChamado() {
   const [erros, setErros] = useState<Record<string, string>>({});
   const [mensagemErro, setMensagemErro] = useState("");
   const [criticidade, setCriticidade] = useState("degradado");
+  const ultimoEnvio = useRef<{ corpo: string; chave: string } | null>(null);
+  const enviando = useRef(false);
 
   async function aoEnviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    if (enviando.current) return;
+    enviando.current = true;
     setEstado("enviando");
     setErros({});
     setMensagemErro("");
 
-    const dados = Object.fromEntries(new FormData(evento.currentTarget).entries());
-
     try {
+      const dados = Object.fromEntries(new FormData(evento.currentTarget));
+      const corpo = JSON.stringify(dados);
+      if (ultimoEnvio.current?.corpo !== corpo) ultimoEnvio.current = { corpo, chave: crypto.randomUUID() };
       const resposta = await fetch("/api/chamados", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(dados),
+        headers: { "Content-Type": "application/json", "Idempotency-Key": ultimoEnvio.current.chave },
+        body: corpo,
       });
       const json = await resposta.json();
 
@@ -78,6 +83,8 @@ export default function FormularioChamado() {
           "."
       );
       setEstado("erro");
+    } finally {
+      enviando.current = false;
     }
   }
 

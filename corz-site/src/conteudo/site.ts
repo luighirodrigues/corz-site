@@ -260,6 +260,7 @@ export const navegacao: GrupoNavegacao[] = [
     ],
   },
   { rotulo: "Blog", href: "/blog" },
+  { rotulo: "Materiais", href: "/materiais" },
   { rotulo: "Podcast", href: "/podcast", oculto: true },
   { rotulo: "Contato", href: "/contato" },
 ];
@@ -281,6 +282,7 @@ export const rodape: Record<
   ],
   conteudo: [
     { rotulo: "Blog", href: "/blog" },
+    { rotulo: "Materiais", href: "/materiais" },
     { rotulo: "Podcast", href: "/podcast", oculto: true },
     { rotulo: "Abrir chamado", href: "/suporte/abrir-chamado" },
     { rotulo: "Perguntas frequentes", href: "/suporte/faq" },

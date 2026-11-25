@@ -1,210 +1,146 @@
 import Link from "next/link";
-import { and, desc, eq, gt, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, ne, sql } from "drizzle-orm";
 import { db, esquema } from "@/db";
-import { exigirSessao, ultimosAuditos } from "@/lib/auth";
+import { CARGO_NOMES, temPermissao, type Permissao } from "@/lib/admin/permissoes";
+import { exigirSessao } from "@/lib/auth";
 import { formatarDataHora } from "@/lib/cliente";
+import { CRITICIDADE, resumoFilaChamados } from "@/lib/chamados";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Início" };
 
-export const metadata = { title: "Visão geral" };
-
-export default async function PainelInicio() {
-  const sessao = await exigirSessao();
-
-  const [contagens] = await db
-    .select({
-      publicados: sql<number>`count(*) filter (where ${esquema.artigos.status} = 'PUBLICADO')::int`,
-      agendados: sql<number>`count(*) filter (where ${esquema.artigos.status} = 'AGENDADO')::int`,
-      rascunhos: sql<number>`count(*) filter (where ${esquema.artigos.status} = 'RASCUNHO')::int`,
-      arquivados: sql<number>`count(*) filter (where ${esquema.artigos.status} = 'ARQUIVADO')::int`,
-    })
-    .from(esquema.artigos);
-
-  const fila = await db
-    .select({
+async function resumoBlog() {
+  const [agendados, artigos] = await Promise.all([
+    db.select({ total: count() }).from(esquema.artigos).where(eq(esquema.artigos.status, "AGENDADO")),
+    db.select({
       id: esquema.artigos.id,
       titulo: esquema.artigos.titulo,
-      agendadoPara: esquema.artigos.agendadoPara,
-      autor: esquema.usuarios.nome,
-    })
-    .from(esquema.artigos)
-    .leftJoin(esquema.usuarios, eq(esquema.artigos.autorId, esquema.usuarios.id))
-    .where(
-      and(
-        eq(esquema.artigos.status, "AGENDADO"),
-        gt(esquema.artigos.agendadoPara, new Date())
-      )
-    )
-    .orderBy(esquema.artigos.agendadoPara)
-    .limit(6);
+      status: esquema.artigos.status,
+    }).from(esquema.artigos).orderBy(desc(esquema.artigos.atualizadoEm)).limit(5),
+  ]);
+  return { total: agendados[0]?.total ?? 0, artigos };
+}
 
-  const [leadsNovos] = await db
-    .select({ total: sql<number>`count(*) filter (where ${esquema.leads.lido} = false)::int` })
-    .from(esquema.leads);
-
-  const ultimosLeads = await db
-    .select({
+async function resumoLeads() {
+  const semana = new Date(Date.now() - 7 * 24 * 60 * 60 * 1_000);
+  const [ultimos7Dias, leads] = await Promise.all([
+    db.select({ total: count() }).from(esquema.leads).where(and(
+      ne(esquema.leads.origem, "SUPORTE"),
+      gte(esquema.leads.criadoEm, semana),
+    )),
+    db.select({
       id: esquema.leads.id,
       nome: esquema.leads.nome,
       empresa: esquema.leads.empresa,
       origem: esquema.leads.origem,
       criadoEm: esquema.leads.criadoEm,
-    })
-    .from(esquema.leads)
-    .orderBy(desc(esquema.leads.criadoEm))
-    .limit(6);
+    }).from(esquema.leads).where(ne(esquema.leads.origem, "SUPORTE"))
+      .orderBy(desc(esquema.leads.criadoEm)).limit(5),
+  ]);
+  return { total: ultimos7Dias[0]?.total ?? 0, leads };
+}
 
-  const auditos = await ultimosAuditos(8);
+const CARTAO = "rounded-xl border border-[#dadcec] bg-white";
+const LINK = "font-medium text-[#3f39bd] hover:underline";
 
-  const cartoes = [
-    { rotulo: "Publicados", valor: contagens?.publicados ?? 0, cor: "#6993E3" },
-    { rotulo: "Agendados", valor: contagens?.agendados ?? 0, cor: "#E3A21A" },
-    { rotulo: "Rascunhos", valor: contagens?.rascunhos ?? 0, cor: "#6993E3" },
-    { rotulo: "Solicitações novas", valor: leadsNovos?.total ?? 0, cor: "#3F39BD" },
-  ];
+function Indicador({ href, titulo, total }: { href: string; titulo: string; total: number }) {
+  return (
+    <Link href={href} className={`${CARTAO} block p-5 hover:border-[#6993e3]`}>
+      <span className="block text-sm text-[#535678]">{titulo}</span>
+      <strong className="font-display text-3xl text-[#0c0a41]">{total}</strong>
+    </Link>
+  );
+}
+
+export default async function PainelInicio() {
+  const { nome, cargo } = await exigirSessao();
+  const ha = (permissao: Permissao) => temPermissao(cargo, permissao);
+  const [blog, leads, chamados, materiais, curriculos] = await Promise.all([
+    ha("blog:editar") ? resumoBlog() : null,
+    ha("leads:ver") ? resumoLeads() : null,
+    ha("chamados:ver") ? resumoFilaChamados() : null,
+    ha("materiais:gerenciar") ? db.select({ total: count() }).from(esquema.leads).where(and(
+      eq(esquema.leads.origem, "MATERIAL"),
+      gte(esquema.leads.criadoEm, sql`now() - interval '30 days'`),
+    )) : null,
+    ha("curriculos:ver") ? db.select({ total: count() }).from(esquema.candidaturas).where(and(
+      eq(esquema.candidaturas.estado, "confirmada"),
+      gte(esquema.candidaturas.confirmadoEm, sql`now() - interval '7 days'`),
+    )) : null,
+  ]);
 
   return (
-    <div className="space-y-10">
-      <header className="flex flex-wrap items-end justify-between gap-5">
-        <div>
-          <span className="rotulo text-petroleo/45">Painel editorial</span>
-          <h1 className="mt-3 font-display text-[2rem] font-bold leading-tight tracking-[-0.02em] text-tinta-900">
-            Bom te ver, {sessao.nome.split(" ")[0]}.
-          </h1>
-        </div>
-        <Link
-          href="/admin/artigos/novo"
-          className="rounded-[10px] bg-[#3F39BD] px-5 py-3 text-[0.9375rem] font-medium text-branco transition-colors hover:bg-[#322DA0]"
-        >
-          Escrever artigo
-        </Link>
+    <div className="space-y-6">
+      <header>
+        <h1 className="font-display text-3xl font-bold text-[#0c0a41]">Olá, {nome.split(" ")[0]}</h1>
+        <p className="mt-2 text-[#535678]">Resumo das áreas do cargo <strong>{CARGO_NOMES[cargo]}</strong>.</p>
       </header>
-
-      <dl className="grid gap-px border border-petroleo/14 bg-petroleo/12 sm:grid-cols-2 lg:grid-cols-4">
-        {cartoes.map((c) => (
-          <div key={c.rotulo} className="relative bg-branco p-6">
-            <span
-              aria-hidden
-              className="absolute left-0 top-0 h-full w-[3px]"
-              style={{ background: c.cor }}
-            />
-            <dt className="rotulo text-petroleo/45">{c.rotulo}</dt>
-            <dd className="mt-3 font-wide text-[2.25rem] font-bold leading-none tabular-nums tracking-[-0.02em] text-tinta-900">
-              {c.valor}
-            </dd>
-          </div>
-        ))}
-      </dl>
-
-      <div className="grid gap-8 lg:grid-cols-2">
-        <section className="rounded-[10px] border border-petroleo/14 bg-branco">
-          <header className="flex items-center justify-between border-b border-petroleo/12 px-6 py-4">
-            <h2 className="rotulo text-petroleo/55">Fila de publicação</h2>
-            <Link
-              href="/admin/artigos?status=AGENDADO"
-              className="text-[0.8125rem] font-semibold text-[#3F39BD]"
-            >
-              Ver tudo
-            </Link>
-          </header>
-          {fila.length === 0 ? (
-            <p className="px-6 py-8 text-[0.875rem] text-tinta-900/45">
-              Nenhum artigo agendado. Agendar com uma semana de antecedência
-              costuma render um calendário mais regular.
-            </p>
-          ) : (
-            <ul className="divide-y divide-petroleo/10">
-              {fila.map((a) => (
-                <li key={a.id}>
-                  <Link
-                    href={`/admin/artigos/${a.id}`}
-                    className="flex items-center gap-4 px-6 py-4 transition-colors hover:bg-papel-050"
-                  >
-                    <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-alerta" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[0.9375rem] font-medium text-tinta-900">
-                        {a.titulo}
-                      </span>
-                      <span className="block text-[0.75rem] text-tinta-900/45">
-                        {a.autor}
-                      </span>
-                    </span>
-                    <span className="shrink-0 font-mono text-[0.6875rem] text-tinta-900/55">
-                      {formatarDataHora(a.agendadoPara)}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="rounded-[10px] border border-petroleo/14 bg-branco">
-          <header className="flex items-center justify-between border-b border-petroleo/12 px-6 py-4">
-            <h2 className="rotulo text-petroleo/55">Últimas solicitações</h2>
-            <Link
-              href="/admin/leads"
-              className="text-[0.8125rem] font-semibold text-[#3F39BD]"
-            >
-              Ver tudo
-            </Link>
-          </header>
-          {ultimosLeads.length === 0 ? (
-            <p className="px-6 py-8 text-[0.875rem] text-tinta-900/45">
-              Nenhuma solicitação recebida ainda.
-            </p>
-          ) : (
-            <ul className="divide-y divide-petroleo/10">
-              {ultimosLeads.map((l) => (
-                <li key={l.id} className="flex items-center gap-4 px-6 py-4">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[0.9375rem] font-medium text-tinta-900">
-                      {l.nome}
-                    </span>
-                    <span className="block truncate text-[0.75rem] text-tinta-900/45">
-                      {l.empresa ?? "—"} · {l.origem}
-                    </span>
-                  </span>
-                  <span className="shrink-0 font-mono text-[0.6875rem] text-tinta-900/45">
-                    {formatarDataHora(l.criadoEm)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {chamados && <Indicador href="/admin/chamados" titulo="Chamados abertos" total={chamados.total} />}
+        {leads && <Indicador href="/admin/leads" titulo="Leads nos últimos 7 dias" total={leads.total} />}
+        {materiais && <Indicador href="/admin/materiais" titulo="Downloads de material em 30 dias" total={materiais[0]?.total ?? 0} />}
+        {blog && <Indicador href="/admin/artigos?status=AGENDADO" titulo="Artigos agendados" total={blog.total} />}
+        {curriculos && <Indicador href="/admin/curriculos" titulo="Currículos nos últimos 7 dias" total={curriculos[0]?.total ?? 0} />}
       </div>
-
-      <section className="rounded-[10px] border border-petroleo/14 bg-branco">
-        <header className="border-b border-petroleo/12 px-6 py-4">
-          <h2 className="rotulo text-petroleo/55">Trilha de auditoria</h2>
-        </header>
-        {auditos.length === 0 ? (
-          <p className="px-6 py-8 text-[0.875rem] text-tinta-900/45">
-            Nenhuma ação registrada ainda.
-          </p>
-        ) : (
-          <ul className="divide-y divide-petroleo/10">
-            {auditos.map((a) => (
-              <li
-                key={a.id}
-                className="flex flex-wrap items-center gap-x-4 gap-y-1 px-6 py-3.5 text-[0.8125rem]"
-              >
-                <span className="font-mono text-[0.6875rem] text-tinta-900/40">
-                  {formatarDataHora(a.criadoEm)}
-                </span>
-                <span className="font-medium text-tinta-900">
-                  {a.autor ?? "sistema"}
-                </span>
-                <span className="rounded-[6px] border border-petroleo/16 px-2 py-0.5 font-mono text-[0.625rem] uppercase tracking-[0.06em] text-tinta-900/60">
-                  {a.acao}
-                </span>
-                <span className="text-tinta-900/45">{a.entidade}</span>
-              </li>
-            ))}
-          </ul>
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        {chamados && (
+          <section className={CARTAO}>
+            <header className="flex items-center justify-between gap-4 border-b border-[#dadcec] px-5 py-4">
+              <h2 className="font-display font-bold">Chamados que pedem atenção</h2>
+              <Link href="/admin/chamados" className={LINK}>Ver todos</Link>
+            </header>
+            {chamados.recentes.length ? (
+              <ul className="divide-y divide-[#dadcec]">
+                {chamados.recentes.map((chamado) => (
+                  <li key={chamado.id} className="flex flex-wrap justify-between gap-2 px-5 py-3 text-sm">
+                    <Link href={`/admin/chamados/${chamado.id}`} className={LINK}>{chamado.protocolo} · {chamado.empresa}</Link>
+                    <span className="text-[#535678]">{CRITICIDADE[chamado.criticidade]}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="px-5 py-4 text-sm text-[#535678]">Nenhum chamado aberto.</p>}
+          </section>
         )}
-      </section>
+        {leads && (
+          <section className={CARTAO}>
+            <header className="flex items-center justify-between gap-4 border-b border-[#dadcec] px-5 py-4">
+              <h2 className="font-display font-bold">Leads mais recentes</h2>
+              <Link href="/admin/leads" className={LINK}>Ver todos</Link>
+            </header>
+            {leads.leads.length ? (
+              <ul className="divide-y divide-[#dadcec]">
+                {leads.leads.map((lead) => (
+                  <li key={lead.id} className="flex flex-wrap justify-between gap-2 px-5 py-3">
+                    <div>
+                      <Link href={`/admin/leads/${lead.id}`} className={LINK}>{lead.nome}</Link>
+                      <p className="text-sm text-[#535678]">{lead.empresa || "—"} · {lead.origem}</p>
+                    </div>
+                    <p className="text-xs text-[#535678]">{formatarDataHora(lead.criadoEm)}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="px-5 py-4 text-sm text-[#535678]">Nenhum lead recebido.</p>}
+          </section>
+        )}
+        {blog && (
+          <section className={CARTAO}>
+            <header className="flex items-center justify-between gap-4 border-b border-[#dadcec] px-5 py-4">
+              <h2 className="font-display font-bold">Blog</h2>
+              <Link href="/admin/artigos/novo" className={LINK}>Novo artigo</Link>
+            </header>
+            {blog.artigos.length ? (
+              <ul className="divide-y divide-[#dadcec]">
+                {blog.artigos.map((artigo) => (
+                  <li key={artigo.id} className="flex flex-wrap justify-between gap-2 px-5 py-3">
+                    <Link href={`/admin/artigos/${artigo.id}`} className={LINK}>{artigo.titulo}</Link>
+                    <span className="text-sm text-[#535678]">{artigo.status}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="px-5 py-4 text-sm text-[#535678]">Nenhum artigo cadastrado.</p>}
+          </section>
+        )}
+      </div>
     </div>
   );
 }

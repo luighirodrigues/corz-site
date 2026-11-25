@@ -657,6 +657,23 @@ html.lenis.lenis-stopped {
   margin-block: 2.6em;
 }
 
+.prosa-editor hr#material-download {
+  position: relative;
+  min-height: 2.25rem;
+  border: 1px dashed #6993e3;
+  border-radius: 6px;
+  background: #eeeff8;
+}
+
+.prosa-editor hr#material-download::after {
+  content: "Bloco de material";
+  position: absolute;
+  inset-inline-start: 0.75rem;
+  top: 0.35rem;
+  color: #313360;
+  font-size: 0.875rem;
+}
+
 .prosa figure, .prosa-editor figure { margin-inline: 0; }
 .prosa img, .prosa-editor img {
   width: 100%;

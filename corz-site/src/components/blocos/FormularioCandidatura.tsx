@@ -12,7 +12,7 @@ import { AREAS_CANDIDATURA } from "@/lib/validacao";
  * Diferente do formulário comercial: e-mail pessoal serve, não há campo
  * de empresa, e o currículo vai anexado (PDF, DOC ou DOCX até 5 MB),
  * junto com LinkedIn e Instagram opcionais. Envia por multipart para
- * /api/candidaturas, que encaminha tudo por e-mail.
+ * /api/candidaturas, que confirma o recebimento após armazenar o currículo.
  */
 
 type Estado = "inicial" | "enviando" | "enviado" | "erro";
@@ -25,9 +25,12 @@ export default function FormularioCandidatura() {
   const [mensagemErro, setMensagemErro] = useState("");
   const [arquivo, setArquivo] = useState<string>("");
   const entradaArquivo = useRef<HTMLInputElement>(null);
+  const chaveEnvio = useRef<string | null>(null);
+  const enviando = useRef(false);
 
   async function aoEnviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    if (enviando.current) return;
     setErros({});
     setMensagemErro("");
 
@@ -39,9 +42,15 @@ export default function FormularioCandidatura() {
       return;
     }
 
+    enviando.current = true;
     setEstado("enviando");
     try {
-      const resposta = await fetch("/api/candidaturas", { method: "POST", body: formulario });
+      chaveEnvio.current ??= crypto.randomUUID();
+      const resposta = await fetch("/api/candidaturas", {
+        method: "POST",
+        headers: { "Idempotency-Key": chaveEnvio.current },
+        body: formulario,
+      });
       const dados = await resposta.json();
       if (resposta.ok && dados.ok) {
         marcarConversao("gerar_lead", { formulario: "candidatura" });
@@ -54,6 +63,8 @@ export default function FormularioCandidatura() {
     } catch {
       setMensagemErro("Falha de conexão. Tente novamente em alguns minutos.");
       setEstado("erro");
+    } finally {
+      enviando.current = false;
     }
   }
 

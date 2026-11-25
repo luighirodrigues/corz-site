@@ -1,10 +1,12 @@
 import type { MetadataRoute } from "next";
+import { headers } from "next/headers";
 import { solucoes } from "@/conteudo/solucoes";
 import { listarPublicados } from "@/lib/artigos";
-import { abs, INDEXAVEL } from "@/lib/seo";
+import { validarHost } from "@/lib/dominios";
+import { abs } from "@/lib/seo";
 import { rotaOculta } from "@/lib/visibilidade";
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 /**
  * Sitemap.
@@ -17,7 +19,9 @@ export const revalidate = 3600;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Fora do domínio canônico não existe sitemap. Um ambiente de teste
   // não deve nem sugerir ao rastreador o que visitar.
-  if (!INDEXAVEL) return [];
+  const host = validarHost((await headers()).get("host"));
+  if (!host?.indexavel) return [];
+  if (host.dominio === "landing") return [{ url: `${host.origem}/` }];
 
   const agora = new Date();
 
@@ -30,6 +34,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { caminho: "/suporte/abrir-chamado", prioridade: 0.6 },
     { caminho: "/suporte/faq", prioridade: 0.7 },
     { caminho: "/blog", prioridade: 0.8 },
+    { caminho: "/materiais", prioridade: 0.7 },
     { caminho: "/podcast", prioridade: 0.5 },
     { caminho: "/contato", prioridade: 0.8 },
     { caminho: "/legal", prioridade: 0.2 },

@@ -19,9 +19,9 @@ export default async function LayoutPainel({
   if (!sessao) redirect("/admin/login");
 
   return (
-    <div className="min-h-dvh bg-papel-050">
-      <NavegacaoAdmin sessao={sessao} />
-      <main className="mx-auto w-full max-w-[80rem] px-5 py-10 sm:px-8">
+    <div className="min-h-dvh bg-[#f5f6fb] lg:flex">
+      <NavegacaoAdmin nome={sessao.nome} cargo={sessao.cargo} />
+      <main className="w-full min-w-0 max-w-[85rem] px-5 py-8 sm:px-8">
         {children}
       </main>
     </div>

@@ -8,10 +8,13 @@
  */
 
 import "dotenv/config";
+import { MATERIAL_SEMENTE } from "../src/conteudo/materiais";
+import { semearEcossistema } from "./semear-ecossistema";
+import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { hash } from "@node-rs/argon2";
 import sanitizeHtml from "sanitize-html";
 import { db, esquema } from "../src/db";
+import { gerarHashSenha, papelLegado } from "../src/lib/admin/dados-acesso";
 
 const CATEGORIAS = [
   {
@@ -212,6 +215,7 @@ const ARTIGOS = [
 
 async function principal() {
   console.log("\n  Semeando conteúdo inicial…\n");
+  const materialInicial = await semearEcossistema();
 
   // Autor institucional dos artigos de semeadura.
   let [autor] = await db
@@ -221,19 +225,15 @@ async function principal() {
     .limit(1);
 
   if (!autor) {
-    const senha = "trocar-esta-senha-" + Date.now().toString(36);
+    const cargoPainel = "conteudo";
     [autor] = await db
       .insert(esquema.usuarios)
       .values({
         nome: "Redação CORZ",
         email: "redacao@corz.com.br",
-        senhaHash: await hash(senha, {
-          memoryCost: 19_456,
-          timeCost: 2,
-          outputLen: 32,
-          parallelism: 1,
-        }),
-        papel: "EDITOR",
+        senhaHash: await gerarHashSenha(randomBytes(32).toString("base64url")),
+        cargoPainel,
+        papel: papelLegado(cargoPainel),
         cargo: "Equipe editorial",
         bio: "Conteúdo produzido pelo time técnico da CORZ a partir de casos reais de operação.",
         ativo: false, // conta de assinatura, não de acesso
@@ -293,6 +293,7 @@ async function principal() {
       textoPuro,
       respostaCurta: artigo.respostaCurta,
       status: "PUBLICADO",
+      materialId: artigo.slug === MATERIAL_SEMENTE.artigoSlug ? materialInicial : null,
       publicadoEm: new Date(),
       destaque: artigo.destaque ?? false,
       tempoLeitura: Math.max(1, Math.round(textoPuro.split(/\s+/).length / 200)),

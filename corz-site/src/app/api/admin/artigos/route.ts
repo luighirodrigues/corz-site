@@ -6,9 +6,9 @@ import { respostaJson } from "@/lib/requisicao";
 import {
   auditar,
   conferirCsrf,
-  podeAoMenos,
   sessaoAtual,
 } from "@/lib/auth";
+import { temPermissao } from "@/lib/admin/permissoes";
 import {
   gerarSlug,
   minutosDeLeitura,
@@ -20,6 +20,14 @@ import type { z } from "zod";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+const exigePublicacao = (status: string) => status !== "RASCUNHO" && status !== "EM_REVISAO";
+
+async function materialExiste(id?: string | null) {
+  if (!id) return true;
+  const [material] = await db.select({ id: esquema.materiais.id }).from(esquema.materiais)
+    .where(eq(esquema.materiais.id, id)).limit(1);
+  return Boolean(material);
+}
 
 async function garantirTags(nomes: string[]) {
   const ids: string[] = [];
@@ -80,6 +88,7 @@ function resolverDatas(
 export async function POST(req: Request) {
   const sessao = await sessaoAtual();
   if (!sessao) return respostaJson({ ok: false, erro: "Não autenticado." }, 401);
+  if (!temPermissao(sessao.cargo, "blog:editar")) return respostaJson({ ok: false, erro: "Sem permissão." }, 403);
   if (!(await conferirCsrf(req)))
     return respostaJson({ ok: false, erro: "Token de sessão inválido." }, 403);
 
@@ -98,12 +107,12 @@ export async function POST(req: Request) {
     );
 
   const d = analise.data;
+  if (!await materialExiste(d.materialId)) return respostaJson({ ok: false, erro: "Material não encontrado." }, 422);
 
-  // Autor não publica sozinho — só editor e admin podem colocar no ar.
-  const statusPedido =
-    d.status !== "RASCUNHO" && !podeAoMenos(sessao.papel, "EDITOR")
-      ? "RASCUNHO"
-      : d.status;
+  if (exigePublicacao(d.status) && !temPermissao(sessao.cargo, "blog:publicar")) {
+    return respostaJson({ ok: false, erro: "Sem permissão de publicação." }, 403);
+  }
+  const statusPedido = d.status;
 
   const datas = resolverDatas(statusPedido, d.agendadoPara || undefined, null);
   if ("erro" in datas) return respostaJson({ ok: false, erro: datas.erro }, 422);
@@ -123,6 +132,7 @@ export async function POST(req: Request) {
       textoPuro,
       respostaCurta: d.respostaCurta || null,
       status: statusPedido,
+      materialId: d.materialId || null,
       capaUrl: d.capaUrl || null,
       capaAlt: d.capaAlt || null,
       categoriaId: d.categoriaId || null,
@@ -151,7 +161,7 @@ export async function POST(req: Request) {
 
   await auditar({
     usuarioId: sessao.usuarioId,
-    acao: "criar_artigo",
+    acao: statusPedido === "PUBLICADO" ? "publicar_artigo" : "criar_artigo",
     entidade: "artigo",
     entidadeId: artigo!.id,
     detalhe: { titulo: d.titulo, status: statusPedido },
@@ -165,6 +175,7 @@ export async function POST(req: Request) {
 export async function PUT(req: Request) {
   const sessao = await sessaoAtual();
   if (!sessao) return respostaJson({ ok: false, erro: "Não autenticado." }, 401);
+  if (!temPermissao(sessao.cargo, "blog:editar")) return respostaJson({ ok: false, erro: "Sem permissão." }, 403);
   if (!(await conferirCsrf(req)))
     return respostaJson({ ok: false, erro: "Token de sessão inválido." }, 403);
 
@@ -194,19 +205,12 @@ export async function PUT(req: Request) {
   if (!atual)
     return respostaJson({ ok: false, erro: "Artigo não encontrado." }, 404);
 
-  // Autor só mexe no que é dele.
-  if (!podeAoMenos(sessao.papel, "EDITOR") && atual.autorId !== sessao.usuarioId) {
-    return respostaJson(
-      { ok: false, erro: "Você só pode editar os próprios artigos." },
-      403
-    );
-  }
-
   const d = analise.data;
-  const statusPedido =
-    d.status !== "RASCUNHO" && !podeAoMenos(sessao.papel, "EDITOR")
-      ? atual.status
-      : d.status;
+  if (!await materialExiste(d.materialId)) return respostaJson({ ok: false, erro: "Material não encontrado." }, 422);
+  if ((exigePublicacao(d.status) || exigePublicacao(atual.status)) && !temPermissao(sessao.cargo, "blog:publicar")) {
+    return respostaJson({ ok: false, erro: "Sem permissão de publicação." }, 403);
+  }
+  const statusPedido = d.status;
 
   const datas = resolverDatas(
     statusPedido,
@@ -230,6 +234,7 @@ export async function PUT(req: Request) {
       textoPuro,
       respostaCurta: d.respostaCurta || null,
       status: statusPedido,
+      materialId: d.materialId === undefined ? atual.materialId : d.materialId || null,
       capaUrl: d.capaUrl || null,
       capaAlt: d.capaAlt || null,
       categoriaId: d.categoriaId || null,
@@ -260,7 +265,7 @@ export async function PUT(req: Request) {
 
   await auditar({
     usuarioId: sessao.usuarioId,
-    acao: "editar_artigo",
+    acao: statusPedido === "PUBLICADO" && atual.status !== "PUBLICADO" ? "publicar_artigo" : "editar_artigo",
     entidade: "artigo",
     entidadeId: id,
     detalhe: { titulo: d.titulo, status: statusPedido },
@@ -276,7 +281,7 @@ export async function PUT(req: Request) {
 export async function DELETE(req: Request) {
   const sessao = await sessaoAtual();
   if (!sessao) return respostaJson({ ok: false, erro: "Não autenticado." }, 401);
-  if (!podeAoMenos(sessao.papel, "EDITOR"))
+  if (!temPermissao(sessao.cargo, "blog:publicar"))
     return respostaJson({ ok: false, erro: "Sem permissão." }, 403);
   if (!(await conferirCsrf(req)))
     return respostaJson({ ok: false, erro: "Token de sessão inválido." }, 403);

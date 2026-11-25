@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { clsx } from "clsx";
 import { marcarConversao } from "@/components/sistema/Medicao";
 import type { Material } from "@/conteudo/materiais";
@@ -8,41 +8,23 @@ import type { Material } from "@/conteudo/materiais";
 const UNIDADES = ["1 a 5", "6 a 20", "21 a 50", "51 a 200", "Mais de 200"];
 const OBRIGATORIOS = ["nome", "email", "empresa", "cargo", "unidades"] as const;
 
-export const chaveLiberado = (slug: string) => `corz-material:${slug}`;
-
-/**
- * Formulário que libera o PDF de um material.
- *
- * O lead vai para a mesma rota dos outros formulários (`/api/leads`),
- * com origem MATERIAL e o título do material em "interesse". Só depois
- * da resposta o arquivo é baixado. Usado na janela dos artigos e
- * direto na página de cada material.
- */
 export default function FormularioDownload({
   material,
-  idTitulo,
   textoBotao = "Baixar o PDF",
-  liberadoInicial = false,
-  claro = true,
 }: {
   material: Material;
-  /** id do título que nomeia o bloco, para o leitor de tela. */
-  idTitulo?: string;
   textoBotao?: string;
-  liberadoInicial?: boolean;
-  /** Superfície clara (padrão) ou escura. */
-  claro?: boolean;
 }) {
-  const [estado, setEstado] = useState<"inicial" | "enviando" | "liberado">(
-    liberadoInicial ? "liberado" : "inicial"
-  );
+  const [enviando, setEnviando] = useState(false);
+  const [download, setDownload] = useState<string | null>(null);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [mensagemErro, setMensagemErro] = useState("");
+  const chaveEnvio = useRef<string | null>(null);
 
-  function baixar() {
+  function baixar(link: string) {
     const a = document.createElement("a");
-    a.href = material.arquivo;
-    a.download = material.nomeArquivo;
+    a.href = link;
+    a.download = "";
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -55,6 +37,7 @@ export default function FormularioDownload({
     const novos: Record<string, string> = {};
     for (const c of OBRIGATORIOS) if (!dados[c]?.trim()) novos[c] = "Obrigatório.";
     if (dados.email && !/^\S+@\S+\.\S+$/.test(dados.email)) novos.email = "E-mail inválido.";
+    if (material.telefoneObrigatorio && !dados.telefone?.trim()) novos.telefone = "Informe seu telefone.";
     if (!dados.aceite) novos.aceite = "Marque para continuar.";
     setErros(novos);
     if (Object.keys(novos).length) {
@@ -62,43 +45,52 @@ export default function FormularioDownload({
       return;
     }
 
-    setEstado("enviando");
+    setEnviando(true);
     setMensagemErro("");
     try {
+      chaveEnvio.current ??= crypto.randomUUID();
       const resposta = await fetch("/api/leads", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Idempotency-Key": chaveEnvio.current },
         body: JSON.stringify({
           nome: dados.nome,
           email: dados.email,
           empresa: dados.empresa,
           cargo: dados.cargo,
           telefone: dados.telefone,
-          interesse: `Material: ${material.titulo}`,
-          mensagem: `Número de unidades: ${dados.unidades}`,
+          unidades: dados.unidades,
+          aceite: dados.aceite === "on",
+          materialId: material.id,
           origem: "MATERIAL",
           pagina: window.location.pathname,
           site: dados.site,
         }),
       });
+      const corpo = await resposta.json();
       if (resposta.status === 422) {
-        const corpo = await resposta.json();
         setErros(corpo.erros ?? {});
-        setMensagemErro("Revise os campos marcados.");
-        setEstado("inicial");
+        setMensagemErro(corpo.erro ?? "Revise os campos marcados.");
         return;
       }
-      if (resposta.ok) marcarConversao("gerar_lead", { formulario: "material", material: material.slug });
+      if (resposta.status === 409 || resposta.status === 410) chaveEnvio.current = null;
+      if (!resposta.ok || corpo.ok !== true || typeof corpo.download !== "string"
+          || !corpo.download.startsWith("/api/materiais/download/")) {
+        setMensagemErro(resposta.status < 500 && corpo.erro
+          ? corpo.erro
+          : "Não foi possível confirmar o envio. Tente novamente.");
+        return;
+      }
+      setDownload(corpo.download);
+      baixar(corpo.download);
+      marcarConversao("gerar_lead", { formulario: "material", material: material.slug });
     } catch {
-      /* Falha de rede ou do servidor não segura o material: o visitante
-         preencheu tudo certo e perder um lead é melhor que travar o PDF. */
+      setMensagemErro("Não foi possível confirmar o envio. Tente novamente.");
+    } finally {
+      setEnviando(false);
     }
-    localStorage.setItem(chaveLiberado(material.slug), "1");
-    setEstado("liberado");
-    baixar();
   }
 
-  if (estado === "liberado") {
+  if (download) {
     return (
       <div className="text-center" role="status">
         <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#EBEAFB] text-[#3F39BD]">
@@ -106,15 +98,16 @@ export default function FormularioDownload({
             <path d="M5 12.5l4.5 4.5L19 7.5" />
           </svg>
         </div>
-        <p id={idTitulo} className="mt-5 font-display text-[1.375rem] font-bold tracking-[-0.02em] text-tinta-900">
-          O download do PDF começou
-        </p>
+        <h3 className="mt-5 font-display text-[1.375rem] font-bold tracking-[-0.02em] text-tinta-900">
+          Seu PDF está liberado
+        </h3>
         <p className="mx-auto mt-3 max-w-[40ch] text-[0.9375rem] leading-relaxed text-tinta-900/65">
-          Se o arquivo não abriu, baixe por aqui.
+          O link também vai para o seu e-mail e vale por 24 horas.
         </p>
         <a
-          href={material.arquivo}
-          download={material.nomeArquivo}
+          href={download}
+          download
+          referrerPolicy="no-referrer"
           data-cursor="acao"
           className="mt-6 inline-flex items-center gap-2 rounded-[10px] bg-[#3F39BD] px-5 py-3 text-[0.9375rem] tracking-[0.03em] text-branco transition-colors hover:bg-[#322DA0]"
         >
@@ -141,40 +134,40 @@ export default function FormularioDownload({
       "mt-2 w-full rounded-[10px] border bg-branco px-4 py-3 text-[0.9375rem] text-tinta-900 outline-none transition-colors duration-200 focus:border-[#3F39BD]",
       erros[nome] ? "border-negativo" : "border-petroleo/20"
     );
-  const rotulo = clsx("text-[0.8125rem]", claro ? "text-tinta-900/65" : "text-branco/70");
+  const rotulo = "text-[0.8125rem] text-tinta-900/65";
 
   return (
-    <form onSubmit={aoEnviar} noValidate className="grid gap-4">
+    <form onSubmit={aoEnviar} noValidate aria-busy={enviando} className="grid gap-4">
       <div aria-hidden className="absolute left-[-9999px] h-0 w-0 overflow-hidden">
         <input name="site" type="text" tabIndex={-1} autoComplete="off" />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className={rotulo}>Nome<input name="nome" autoComplete="name" className={campo("nome")} /></label>
-        <label className={rotulo}>E-mail de trabalho<input name="email" type="email" autoComplete="email" className={campo("email")} /></label>
-        <label className={rotulo}>Empresa<input name="empresa" autoComplete="organization" className={campo("empresa")} /></label>
-        <label className={rotulo}>Cargo<input name="cargo" autoComplete="organization-title" className={campo("cargo")} /></label>
+        <label className={rotulo}>Nome<input name="nome" autoComplete="name" required maxLength={160} aria-invalid={!!erros.nome} className={campo("nome")} /></label>
+        <label className={rotulo}>E-mail de trabalho<input name="email" type="email" autoComplete="email" required maxLength={180} aria-invalid={!!erros.email} className={campo("email")} /></label>
+        <label className={rotulo}>Empresa<input name="empresa" autoComplete="organization" required maxLength={160} aria-invalid={!!erros.empresa} className={campo("empresa")} /></label>
+        <label className={rotulo}>Cargo<input name="cargo" autoComplete="organization-title" required maxLength={120} aria-invalid={!!erros.cargo} className={campo("cargo")} /></label>
         <label className={rotulo}>
           Número de unidades
-          <select name="unidades" defaultValue="" className={campo("unidades")}>
+          <select name="unidades" defaultValue="" required aria-invalid={!!erros.unidades} className={campo("unidades")}>
             <option value="" disabled>Selecione</option>
             {UNIDADES.map((u) => <option key={u}>{u}</option>)}
           </select>
         </label>
         <label className={rotulo}>
-          Telefone <span className="opacity-60">opcional</span>
-          <input name="telefone" type="tel" autoComplete="tel" className={campo("telefone")} />
+          Telefone {!material.telefoneObrigatorio && <span className="opacity-60">opcional</span>}
+          <input name="telefone" type="tel" autoComplete="tel" required={material.telefoneObrigatorio} maxLength={40} aria-invalid={!!erros.telefone} className={campo("telefone")} />
         </label>
       </div>
       <label
         className={clsx(
           "flex items-start gap-3 text-[0.8125rem] leading-relaxed",
-          erros.aceite ? "text-negativo" : claro ? "text-tinta-900/65" : "text-branco/70"
+          erros.aceite ? "text-negativo" : "text-tinta-900/65"
         )}
       >
-        <input type="checkbox" name="aceite" className="mt-1 h-4 w-4 flex-none accent-[#3F39BD]" />
+        <input type="checkbox" name="aceite" required aria-invalid={!!erros.aceite} className="mt-1 h-4 w-4 flex-none accent-[#3F39BD]" />
         <span>
           Concordo que a CORZ use estes dados para enviar o material e entrar em contato, conforme a{" "}
-          <a href="/legal/privacidade" className={clsx("underline underline-offset-2", claro ? "text-[#3F39BD]" : "text-branco")}>
+          <a href="/legal/privacidade" className="text-[#3F39BD] underline underline-offset-2">
             Política de Privacidade
           </a>
           .
@@ -183,12 +176,12 @@ export default function FormularioDownload({
       {mensagemErro && <p role="alert" className="text-[0.875rem] text-negativo">{mensagemErro}</p>}
       <button
         type="submit"
-        disabled={estado === "enviando"}
+        disabled={enviando}
         data-cursor="acao"
         className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-[10px] bg-[#3F39BD] px-6 py-4 text-[0.9375rem] tracking-[0.03em] text-branco transition-colors duration-300 hover:bg-[#322DA0] disabled:opacity-50"
       >
         <IconeBaixar />
-        {estado === "enviando" ? "Liberando o PDF…" : textoBotao}
+        {enviando ? "Liberando o PDF…" : textoBotao}
       </button>
     </form>
   );

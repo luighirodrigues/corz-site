@@ -18,7 +18,8 @@ import {
 import { site } from "@/conteudo/site";
 import { rotaOculta } from "@/lib/visibilidade";
 import MaterialDownload from "@/components/blocos/MaterialDownload";
-import { materialDoArtigo, MARCADOR_MATERIAL } from "@/conteudo/materiais";
+import { buscarMaterialPublicado } from "@/lib/materiais";
+import { dividirConteudoMaterial } from "@/lib/marcador-material";
 
 export const revalidate = 300;
 
@@ -58,13 +59,12 @@ export default async function PaginaArtigo({
   if (!artigo) notFound();
 
   const publicado = artigo.publicadoEm ?? artigo.agendadoPara;
-  const outros = await relacionados(artigo.id, artigo.categoriaSlug);
+  const [outros, material] = await Promise.all([
+    relacionados(artigo.id, artigo.categoriaSlug),
+    artigo.materialId ? buscarMaterialPublicado(artigo.materialId) : null,
+  ]);
   const faq = (artigo.faq ?? []) as { pergunta: string; resposta: string }[];
-  const material = materialDoArtigo(artigo.slug);
-  /* Com material e marcador, o texto se divide em dois e o bloco entra no meio. */
-  const [antes, depois] = material && artigo.conteudo.includes(MARCADOR_MATERIAL)
-    ? artigo.conteudo.split(MARCADOR_MATERIAL, 2)
-    : [artigo.conteudo, null];
+  const [antes, depois] = dividirConteudoMaterial(artigo.conteudo, Boolean(material));
 
   return (
     <>

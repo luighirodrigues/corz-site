@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { desc, eq, sql } from "drizzle-orm";
 import { db, esquema } from "@/db";
-import { exigirSessao } from "@/lib/auth";
+import { exigirPermissao } from "@/lib/auth";
 import { formatarDataHora } from "@/lib/cliente";
 import { clsx } from "clsx";
 
@@ -11,6 +11,7 @@ export const metadata = { title: "Artigos" };
 const CORES = {
   PUBLICADO: "#6993E3",
   AGENDADO: "#E3A21A",
+  EM_REVISAO: "#3F39BD",
   RASCUNHO: "#6993E3",
   ARQUIVADO: "#B6B8D9",
 } as const;
@@ -19,6 +20,7 @@ const FILTROS = [
   { valor: "", rotulo: "Todos" },
   { valor: "PUBLICADO", rotulo: "Publicados" },
   { valor: "AGENDADO", rotulo: "Agendados" },
+  { valor: "EM_REVISAO", rotulo: "Em revisão" },
   { valor: "RASCUNHO", rotulo: "Rascunhos" },
   { valor: "ARQUIVADO", rotulo: "Arquivados" },
 ];
@@ -28,7 +30,7 @@ export default async function ListaArtigos({
 }: {
   searchParams: Promise<{ status?: string }>;
 }) {
-  await exigirSessao();
+  await exigirPermissao("blog:editar");
   const { status } = await searchParams;
 
   const valido = FILTROS.some((f) => f.valor && f.valor === status);
@@ -56,7 +58,7 @@ export default async function ListaArtigos({
       valido
         ? eq(
             esquema.artigos.status,
-            status as "PUBLICADO" | "AGENDADO" | "RASCUNHO" | "ARQUIVADO"
+            status as "PUBLICADO" | "AGENDADO" | "RASCUNHO" | "EM_REVISAO" | "ARQUIVADO"
           )
         : sql`true`
     )

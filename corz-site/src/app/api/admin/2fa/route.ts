@@ -1,196 +1,115 @@
-import { eq } from "drizzle-orm";
+﻿import { randomBytes } from "node:crypto";
+import { and, eq, gt, isNull } from "drizzle-orm";
 import { generateSecret, generateURI, verify as verificarOtp } from "otplib";
 import QRCode from "qrcode";
+import { z } from "zod";
 import { db, esquema } from "@/db";
 import { respostaJson } from "@/lib/requisicao";
-import { auditar, conferirCsrf, conferirSenha, encerrarTodasAsSessoes, sessaoAtual } from "@/lib/auth";
-import { cifrar, decifrar, digerir, tokenAleatorio } from "@/lib/cifra";
+import { conferirCsrf, credenciaisSessao, criarSessao, gravarCookiesSessao, sessaoPendente } from "@/lib/auth";
+import { cifrar, decifrar, digerir, iguaisEmTempoConstante } from "@/lib/cifra";
+import { limiteDeAcesso, registrarAuditoria, registrarTentativa, revogarSessoes } from "@/lib/admin/dados-acesso";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
-/**
- * Segundo fator (TOTP).
- *
- * O segredo é gerado no servidor, devolvido uma única vez em forma de
- * QR Code e só é gravado — cifrado — depois que a pessoa comprova que
- * consegue gerar um código válido. Assim ninguém fica trancado fora por
- * ter ativado o 2FA sem configurar o aplicativo corretamente.
- */
-
-const pendentes = new Map<string, { segredo: string; expira: number }>();
-
-function limparPendentes() {
-  const agora = Date.now();
-  for (const [chave, valor] of pendentes) {
-    if (valor.expira < agora) pendentes.delete(chave);
-  }
-}
+const entrada = z.discriminatedUnion("acao", [
+  z.object({ acao: z.literal("iniciar") }),
+  z.object({ acao: z.literal("confirmar"), codigo: z.string().trim().min(1).max(32) }),
+]);
 
 export async function POST(req: Request) {
-  const sessao = await sessaoAtual();
-  if (!sessao) return respostaJson({ ok: false, erro: "Não autenticado." }, 401);
-  if (!(await conferirCsrf(req)))
-    return respostaJson({ ok: false, erro: "Token inválido." }, 403);
+  const pendente = await sessaoPendente();
+  if (!(await conferirCsrf(req))) return respostaJson({ ok: false, erro: "Token inválido." }, 403);
 
-  const corpo = (await req.json().catch(() => ({}))) as {
-    acao?: string;
-    codigo?: string;
-    senha?: string;
-  };
+  const analise = entrada.safeParse(await req.json().catch(() => null));
+  if (!analise.success) return respostaJson({ ok: false, erro: "Ação ou código inválido." }, 400);
+  if (!pendente) return respostaJson({ ok: false, erro: "A verificação expirou. Entre novamente." }, 401);
 
-  limparPendentes();
-
-  /* ---- Iniciar: gera segredo temporário e QR Code -------- */
-  if (corpo.acao === "iniciar") {
-    const segredo = generateSecret();
-    pendentes.set(sessao.usuarioId, {
-      segredo,
-      expira: Date.now() + 10 * 60_000,
-    });
-
-    const uri = generateURI({
-      issuer: "CORZ Painel",
-      label: sessao.email,
-      secret: segredo,
-    });
-    const qr = await QRCode.toDataURL(uri, {
-      margin: 1,
-      width: 320,
-      color: { dark: "#07062C", light: "#FFFFFF" },
-    });
-
-    return respostaJson({ ok: true, qr, segredo });
-  }
-
-  /* ---- Confirmar: valida código e grava cifrado ---------- */
-  if (corpo.acao === "confirmar") {
-    const pendente = pendentes.get(sessao.usuarioId);
-    if (!pendente) {
-      return respostaJson(
-        { ok: false, erro: "A configuração expirou. Comece de novo." },
-        400
-      );
+  const dados = analise.data;
+  const cliente = await credenciaisSessao();
+  const resultado = await db.transaction(async (transacao) => {
+    if (dados.acao === "confirmar" && await limiteDeAcesso(transacao, "2fa", pendente.email, cliente.ip)) {
+      return { status: 429, erro: "Muitas tentativas. Aguarde 15 minutos." } as const;
     }
 
-    const conferencia = corpo.codigo
-      ? await verificarOtp({
-          token: corpo.codigo,
-          secret: pendente.segredo,
-          epochTolerance: 30,
-        })
-      : { valid: false };
+    const u = esquema.usuarios;
+    const s = esquema.sessoes;
+    const [usuario] = await transacao.select().from(u).where(eq(u.id, pendente.usuarioId)).for("update");
+    const agora = new Date();
+    const [sessao] = await transacao.select().from(s).where(and(
+      eq(s.id, pendente.sessaoId),
+      gt(s.expiraEm, agora),
+      isNull(s.confirmadaEm),
+    )).for("update");
+    if (!usuario?.ativo || !sessao) return { status: 401, erro: "A verificação expirou. Entre novamente." } as const;
 
-    if (!conferencia.valid) {
-      return respostaJson({ ok: false, erro: "Código incorreto." }, 400);
+    if (dados.acao === "iniciar") {
+      if (usuario.doisFatores) return { status: 409, erro: "O segundo fator já está cadastrado." } as const;
+      const segredo = sessao.segredoPendente ? decifrar(sessao.segredoPendente) : generateSecret();
+      if (!sessao.segredoPendente) {
+        await transacao.update(s).set({ segredoPendente: cifrar(segredo) }).where(eq(s.id, sessao.id));
+      }
+      return { status: 200, tipo: "configurar", segredo, email: usuario.email } as const;
     }
 
-    // Códigos de recuperação: mostrados uma vez, guardados só como hash.
-    const codigos = Array.from({ length: 8 }, () =>
-      tokenAleatorio(6).replace(/[^A-Za-z0-9]/g, "").slice(0, 10).toUpperCase()
-    );
-
-    await db
-      .update(esquema.usuarios)
-      .set({
-        segredo2fa: cifrar(pendente.segredo),
-        doisFatores: true,
-        codigosBackup: codigos.map(digerir),
-        atualizadoEm: new Date(),
-      })
-      .where(eq(esquema.usuarios.id, sessao.usuarioId));
-
-    pendentes.delete(sessao.usuarioId);
-
-    await auditar({
-      usuarioId: sessao.usuarioId,
-      acao: "ativar_2fa",
-      entidade: "usuario",
-      entidadeId: sessao.usuarioId,
-    });
-
-    return respostaJson({ ok: true, codigos });
-  }
-
-  /* ---- Desativar: exige a senha novamente ---------------- */
-  if (corpo.acao === "desativar") {
-    const [usuario] = await db
-      .select({ senhaHash: esquema.usuarios.senhaHash })
-      .from(esquema.usuarios)
-      .where(eq(esquema.usuarios.id, sessao.usuarioId))
-      .limit(1);
-
-    if (
-      !usuario ||
-      !corpo.senha ||
-      !(await conferirSenha(usuario.senhaHash, corpo.senha))
-    ) {
-      return respostaJson({ ok: false, erro: "Senha incorreta." }, 401);
+    const segredo = usuario.doisFatores ? usuario.segredo2fa : sessao.segredoPendente;
+    if (!segredo) return { status: 409, erro: "Inicie a configuração do autenticador." } as const;
+    const codigo = dados.codigo.toUpperCase();
+    let passo: number | null = null;
+    let indiceBackup = -1;
+    if (/^\d{6}$/.test(codigo)) {
+      const verificacao = await verificarOtp({
+        token: codigo,
+        secret: decifrar(segredo),
+        epochTolerance: 30,
+        afterTimeStep: usuario.totpUltimoPasso ?? undefined,
+      });
+      if (verificacao.valid && "timeStep" in verificacao) passo = verificacao.timeStep;
+    } else if (usuario.doisFatores) {
+      const alvo = digerir(codigo);
+      indiceBackup = usuario.codigosBackup.findIndex((hash) => iguaisEmTempoConstante(hash, alvo));
     }
 
-    await db
-      .update(esquema.usuarios)
-      .set({
-        doisFatores: false,
-        segredo2fa: null,
-        codigosBackup: [],
-        atualizadoEm: new Date(),
-      })
-      .where(eq(esquema.usuarios.id, sessao.usuarioId));
-
-    await auditar({
-      usuarioId: sessao.usuarioId,
-      acao: "desativar_2fa",
-      entidade: "usuario",
-      entidadeId: sessao.usuarioId,
-    });
-
-    return respostaJson({ ok: true });
-  }
-
-  /* ---- Encerrar as outras sessões ------------------------ */
-  if (corpo.acao === "encerrar_sessoes") {
-    await encerrarTodasAsSessoes(sessao.usuarioId);
-    await auditar({
-      usuarioId: sessao.usuarioId,
-      acao: "encerrar_todas_sessoes",
-      entidade: "sessao",
-      entidadeId: sessao.usuarioId,
-    });
-    return respostaJson({ ok: true });
-  }
-
-  return respostaJson({ ok: false, erro: "Ação desconhecida." }, 400);
-}
-
-/** Confere se o segredo gravado ainda é decifrável — diagnóstico. */
-export async function GET() {
-  const sessao = await sessaoAtual();
-  if (!sessao) return respostaJson({ ok: false }, 401);
-
-  const [usuario] = await db
-    .select({
-      doisFatores: esquema.usuarios.doisFatores,
-      segredo: esquema.usuarios.segredo2fa,
-      codigos: esquema.usuarios.codigosBackup,
-    })
-    .from(esquema.usuarios)
-    .where(eq(esquema.usuarios.id, sessao.usuarioId))
-    .limit(1);
-
-  let integro = true;
-  if (usuario?.doisFatores && usuario.segredo) {
-    try {
-      decifrar(usuario.segredo);
-    } catch {
-      integro = false;
+    const valido = passo !== null || indiceBackup >= 0;
+    await registrarTentativa(transacao, "2fa", usuario.email, cliente.ip, valido);
+    if (!valido) {
+      await registrarAuditoria({
+        usuarioId: usuario.id, acao: "falha_2fa", entidade: "sessao", entidadeId: sessao.id, ip: cliente.ip,
+      }, transacao);
+      return { status: 422, erro: "Código inválido, expirado ou já usado." } as const;
     }
-  }
 
-  return respostaJson({
-    ok: true,
-    ativo: usuario?.doisFatores ?? false,
-    codigosRestantes: usuario?.codigos.length ?? 0,
-    integro,
+    const configurando = !usuario.doisFatores;
+    const codigos = configurando
+      ? Array.from({ length: 8 }, () => randomBytes(8).toString("hex").toUpperCase())
+      : undefined;
+    await transacao.update(u).set({
+      doisFatores: true,
+      segredo2fa: segredo,
+      totpUltimoPasso: passo ?? usuario.totpUltimoPasso,
+      codigosBackup: codigos?.map(digerir) ?? usuario.codigosBackup.filter((_, i) => i !== indiceBackup),
+      ultimoAcesso: agora,
+      atualizadoEm: agora,
+    }).where(eq(u.id, usuario.id));
+    if (configurando) {
+      await revogarSessoes(usuario.id, transacao);
+      await registrarAuditoria({
+        usuarioId: usuario.id, acao: "ativar_2fa", entidade: "usuario", entidadeId: usuario.id, ip: cliente.ip,
+      }, transacao);
+    }
+    const confirmada = await criarSessao(transacao, usuario.id, cliente, true);
+    await registrarAuditoria({
+      usuarioId: usuario.id, acao: "entrar", entidade: "sessao", entidadeId: confirmada.sessaoId,
+      detalhe: { codigoRecuperacao: indiceBackup >= 0 }, ip: cliente.ip,
+    }, transacao);
+    return { status: 200, tipo: "confirmada", confirmada, codigos } as const;
   });
+
+  if ("erro" in resultado) return respostaJson({ ok: false, erro: resultado.erro }, resultado.status);
+  if (resultado.tipo === "configurar") {
+    const uri = generateURI({ issuer: "CORZ Painel", label: resultado.email, secret: resultado.segredo });
+    const qr = await QRCode.toDataURL(uri, { margin: 1, width: 240 });
+    return respostaJson({ ok: true, qr, segredo: resultado.segredo });
+  }
+  await gravarCookiesSessao(resultado.confirmada);
+  return respostaJson({ ok: true, codigos: resultado.codigos });
 }

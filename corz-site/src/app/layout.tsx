@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import "./globals.css";
 import { classesDeFonte } from "@/lib/fontes";
 import { medicao } from "@/lib/medicao";
 import { site } from "@/conteudo/site";
-import { URL_BASE, INDEXAVEL, NOME_DO_SITE, IMAGEM_CARTAO } from "@/lib/seo";
+import { validarHost } from "@/lib/dominios";
+import { URL_BASE, NOME_DO_SITE, IMAGEM_CARTAO, abs } from "@/lib/seo";
 
 export const viewport: Viewport = {
   themeColor: "#07062C",
@@ -12,7 +14,7 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export const metadata: Metadata = {
+const metadadosBase: Metadata = {
   metadataBase: new URL(URL_BASE),
   title: {
     /* É este texto que vira o link azul no resultado de busca da home,
@@ -27,17 +29,13 @@ export const metadata: Metadata = {
   publisher: site.nomeCompleto,
   category: "technology",
   formatDetection: { telephone: true, address: true, email: true },
-  // Padrão do documento inteiro. Cada página pode reforçar, nunca afrouxar.
-  robots: INDEXAVEL
-    ? { index: true, follow: true }
-    : { index: false, follow: false, nocache: true },
   /* Sem canonical aqui: cada página declara o próprio em `metadados()`.
      Um canonical herdado do layout faria a página 404 (e qualquer rota
      esquecida) apontar para a home. O feed do blog é anunciado em todas
      as páginas, para leitores de RSS o encontrarem a partir de qualquer
      endereço. */
   alternates: {
-    types: { "application/rss+xml": [{ url: "/blog/rss.xml", title: "Blog da CORZ" }] },
+    types: { "application/rss+xml": [{ url: abs("/blog/rss.xml"), title: "Blog da CORZ" }] },
   },
   icons: {
     /* Isotipo branco sobre o azul-noite da marca, legível em aba clara
@@ -82,9 +80,30 @@ export const metadata: Metadata = {
     : {}),
 };
 
-export default function LayoutRaiz({
+export async function generateMetadata(): Promise<Metadata> {
+  const host = validarHost((await headers()).get("host"));
+  return {
+    ...metadadosBase,
+    robots: host?.indexavel
+      ? {
+          index: true,
+          follow: true,
+          googleBot: {
+            index: true,
+            follow: true,
+            "max-image-preview": "large",
+            "max-snippet": -1,
+            "max-video-preview": -1,
+          },
+        }
+      : { index: false, follow: false, nocache: true },
+  };
+}
+
+export default async function LayoutRaiz({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="pt-BR" className={classesDeFonte} suppressHydrationWarning>
       <head>
@@ -107,6 +126,7 @@ export default function LayoutRaiz({
           3 segundos, o interruptor é desligado e tudo reaparece.
         */}
         <script
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html:
               'try{var r=document.documentElement;r.dataset.anima="sim";' +

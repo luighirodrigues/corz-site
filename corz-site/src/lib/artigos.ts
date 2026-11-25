@@ -295,6 +295,7 @@ export async function buscarPublicado(slug: string) {
         criadoEm: esquema.artigos.criadoEm,
         autorCargo: esquema.usuarios.cargo,
         autorBio: esquema.usuarios.bio,
+        materialId: esquema.artigos.materialId,
       })
       .from(esquema.artigos)
       .leftJoin(
@@ -315,7 +316,10 @@ export async function buscarPublicado(slug: string) {
 
   return comVitrine<Linha>(
     async () => (await consulta())[0] ?? null,
-    () => artigosDemo.find((a) => a.slug === slug) ?? null
+    () => {
+      const demo = artigosDemo.find((a) => a.slug === slug);
+      return demo ? { ...demo, materialId: null } : null;
+    }
   );
 }
 

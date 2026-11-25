@@ -45,6 +45,34 @@ export const esquemaLead = z.object({
 
 export type EntradaLead = z.infer<typeof esquemaLead>;
 
+export const esquemaLeadChecklist = esquemaLead.pick({
+  nome: true,
+  email: true,
+  telefone: true,
+  site: true,
+}).extend({
+  tipo: z.literal("MATERIAL"),
+  origem: z.literal("CHECKLIST"),
+  empresa: z.string().trim().min(1).max(160),
+  cargo: z.string().trim().min(1).max(120),
+  unidades: z.enum(["1 a 5", "6 a 20", "21 a 50", "51 a 200", "Mais de 200"]),
+  aceite: z.literal(true),
+  utm: z.object({
+    source: texto(200),
+    medium: texto(200),
+    campaign: texto(200),
+    term: texto(200),
+    content: texto(200),
+  }).optional(),
+});
+
+export const esquemaLeadMaterial = esquemaLeadChecklist.omit({ tipo: true, utm: true }).extend({
+  origem: z.literal("MATERIAL"),
+  materialId: z.string().trim().min(1).max(80),
+  pagina: esquemaLead.shape.pagina,
+  utm: esquemaLead.shape.utm,
+});
+
 /** Áreas para candidatura no "Trabalhe conosco". */
 export const AREAS_CANDIDATURA = [
   "Suporte técnico",
@@ -150,7 +178,8 @@ export const esquemaArtigo = z.object({
     .max(600)
     .optional()
     .or(z.literal("")),
-  status: z.enum(["RASCUNHO", "AGENDADO", "PUBLICADO", "ARQUIVADO"]),
+  status: z.enum(["RASCUNHO", "EM_REVISAO", "AGENDADO", "PUBLICADO", "ARQUIVADO"]),
+  materialId: z.union([z.uuid(), z.literal("")]).optional(),
   agendadoPara: z.string().datetime({ offset: true }).optional().or(z.literal("")),
   capaUrl: z.string().max(600).optional().or(z.literal("")),
   capaAlt: texto(240),

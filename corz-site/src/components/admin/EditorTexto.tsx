@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { clsx } from "clsx";
+import { BLOCO_MATERIAL_EDITOR } from "@/lib/marcador-material";
 
 /**
  * Editor de texto do painel.
@@ -23,6 +24,7 @@ type Comando =
   | { tipo: "link" }
   | { tipo: "imagem" }
   | { tipo: "linha" }
+  | { tipo: "material" }
   | { tipo: "limpar" };
 
 const BOTOES: {
@@ -48,9 +50,11 @@ const BOTOES: {
 export default function EditorTexto({
   valorInicial,
   aoMudar,
+  materialVinculado = false,
 }: {
   valorInicial: string;
   aoMudar: (html: string) => void;
+  materialVinculado?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [contagem, setContagem] = useState({ palavras: 0, minutos: 1 });
@@ -125,6 +129,11 @@ export default function EditorTexto({
       case "linha":
         document.execCommand("insertHTML", false, "<hr><p><br></p>");
         break;
+      case "material":
+        if (materialVinculado && !el.querySelector("#material-download")) {
+          document.execCommand("insertHTML", false, `${BLOCO_MATERIAL_EDITOR}<p><br></p>`);
+        }
+        break;
       case "limpar":
         document.execCommand("removeFormat");
         document.execCommand("formatBlock", false, "p");
@@ -170,6 +179,15 @@ export default function EditorTexto({
             {botao.rotulo}
           </button>
         ))}
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => executar({ tipo: "material" })}
+          disabled={!materialVinculado}
+          className="rounded-md px-2.5 py-1.5 text-[0.8125rem] font-semibold text-[#3f39bd] hover:bg-petroleo/10 disabled:opacity-45"
+        >
+          Inserir bloco de material
+        </button>
 
         <span className="ml-auto pr-2 font-mono text-[0.625rem] tracking-[0.06em] text-tinta-900/40">
           {contagem.palavras} PALAVRAS · {contagem.minutos} MIN

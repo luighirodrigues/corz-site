@@ -1,49 +1,64 @@
-import { desc } from "drizzle-orm";
-import { db, esquema } from "@/db";
-import { exigirSessao } from "@/lib/auth";
+import { exigirPermissao } from "@/lib/auth";
+import Link from "next/link";
 import { formatarDataHora } from "@/lib/cliente";
+import { buscarLeads, FILTROS_ORIGEM, lerFiltrosLeads, ORIGENS_LEADS } from "@/lib/leads";
+import { temPermissao } from "@/lib/admin/permissoes";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Solicitações" };
+export const metadata = { title: "Leads" };
 
 const CORES: Record<string, string> = {
   CONTATO: "#3F39BD",
   DIAGNOSTICO: "#6993E3",
   SUPORTE: "#B44A5C",
   MATERIAL: "#3F39BD",
+  CHECKLIST: "#3F39BD",
   NEWSLETTER: "#6993E3",
 };
 
-export default async function PaginaLeads() {
-  await exigirSessao("EDITOR");
-
-  const leads = await db
-    .select()
-    .from(esquema.leads)
-    .orderBy(desc(esquema.leads.criadoEm))
-    .limit(200);
+export default async function PaginaLeads({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; origem?: string }>;
+}) {
+  const sessao = await exigirPermissao("leads:ver");
+  const filtros = lerFiltrosLeads(await searchParams);
+  const leads = await buscarLeads(filtros, 200);
+  const consulta = new URLSearchParams(filtros).toString();
 
   return (
     <div className="space-y-8">
       <header>
-        <span className="rotulo text-petroleo/45">Comercial e suporte</span>
         <h1 className="mt-3 font-display text-[2rem] font-bold leading-tight tracking-[-0.02em] text-tinta-900">
-          Solicitações
+          Leads
         </h1>
-        <p className="mt-3 max-w-[58ch] text-[0.9375rem] leading-relaxed text-tinta-900/60">
-          Tudo que chega pelos formulários do site. Chamados de suporte
-          aparecem com o protocolo dentro da mensagem.
-        </p>
       </header>
+      <form className="flex flex-wrap items-end gap-3" action="/admin/leads">
+        <label className="grid gap-1 text-sm">
+          Buscar lead
+          <input name="q" defaultValue={filtros.q} maxLength={120} className="rounded-md border border-petroleo/20 bg-white px-3 py-2" />
+        </label>
+        <label className="grid gap-1 text-sm">
+          Origem
+          <select name="origem" defaultValue={filtros.origem} className="rounded-md border border-petroleo/20 bg-white px-3 py-2">
+            <option value="">Todas</option>
+            {FILTROS_ORIGEM.map((origem) => <option key={origem} value={origem}>{ORIGENS_LEADS[origem]}</option>)}
+          </select>
+        </label>
+        <button className="rounded-md bg-[#3f39bd] px-4 py-2 text-sm text-white">Filtrar</button>
+        {temPermissao(sessao.cargo, "leads:exportar") && (
+          <a href={`/api/admin/leads/exportar?${consulta}`} className="rounded-md border border-petroleo/20 bg-white px-4 py-2 text-sm">Exportar CSV</a>
+        )}
+      </form>
 
       {leads.length === 0 ? (
         <div className="rounded-[10px] border border-dashed border-petroleo/22 bg-branco px-8 py-16 text-center text-[0.9375rem] text-tinta-900/50">
-          Nenhuma solicitação recebida ainda.
+          Nenhum lead encontrado.
         </div>
       ) : (
         <ul className="space-y-px overflow-hidden rounded-[10px] border border-petroleo/14 bg-petroleo/12">
           {leads.map((lead) => (
-            <li key={lead.id} className="bg-branco">
+            <li id={lead.id} key={lead.id} className="bg-branco">
               <details className="group">
                 <summary className="flex cursor-pointer flex-wrap items-center gap-x-5 gap-y-2 px-6 py-4 transition-colors hover:bg-papel-050">
                   <span
@@ -66,7 +81,7 @@ export default async function PaginaLeads() {
                     </span>
                   </span>
                   <span className="rounded-[6px] border border-petroleo/16 px-2 py-0.5 font-mono text-[0.625rem] tracking-[0.06em] text-tinta-900/55">
-                    {lead.origem}
+                    {lead.origem === "SUPORTE" ? "Suporte" : ORIGENS_LEADS[lead.origem]}
                   </span>
                   <span className="w-40 shrink-0 text-right font-mono text-[0.6875rem] text-tinta-900/45">
                     {formatarDataHora(lead.criadoEm)}
@@ -74,6 +89,9 @@ export default async function PaginaLeads() {
                 </summary>
 
                 <div className="border-t border-petroleo/10 bg-papel-050 px-6 py-5">
+                  <Link href={`/admin/leads/${lead.id}`} className="mb-4 inline-block text-sm font-medium text-[#3f39bd] hover:underline">
+                    Abrir detalhes
+                  </Link>
                   <dl className="grid gap-4 sm:grid-cols-3">
                     {lead.interesse && (
                       <div>
@@ -85,7 +103,7 @@ export default async function PaginaLeads() {
                     )}
                     {lead.pagina && (
                       <div>
-                        <dt className="rotulo text-petroleo/45">Origem</dt>
+                        <dt className="rotulo text-petroleo/45">Página</dt>
                         <dd className="mt-1 font-mono text-[0.75rem] text-tinta-900">
                           {lead.pagina}
                         </dd>
@@ -101,6 +119,8 @@ export default async function PaginaLeads() {
                         </dd>
                       </div>
                     ) : null}
+                    {lead.unidades && <div><dt className="rotulo text-petroleo/45">Unidades</dt><dd>{lead.unidades}</dd></div>}
+                    {lead.aceiteEm && <div><dt className="rotulo text-petroleo/45">Aceite</dt><dd>{formatarDataHora(lead.aceiteEm)}</dd></div>}
                   </dl>
 
                   {lead.mensagem && (

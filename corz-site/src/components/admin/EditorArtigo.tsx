@@ -14,7 +14,8 @@ export type Rascunho = {
   resumo: string;
   conteudo: string;
   respostaCurta: string;
-  status: "RASCUNHO" | "AGENDADO" | "PUBLICADO" | "ARQUIVADO";
+  status: "RASCUNHO" | "EM_REVISAO" | "AGENDADO" | "PUBLICADO" | "ARQUIVADO";
+  materialId: string;
   agendadoPara: string;
   capaUrl: string;
   capaAlt: string;
@@ -37,6 +38,7 @@ const VAZIO: Rascunho = {
   conteudo: "",
   respostaCurta: "",
   status: "RASCUNHO",
+  materialId: "",
   agendadoPara: "",
   capaUrl: "",
   capaAlt: "",
@@ -53,6 +55,7 @@ const VAZIO: Rascunho = {
 
 const STATUS = [
   { valor: "RASCUNHO", rotulo: "Rascunho", ajuda: "Só a equipe enxerga" },
+  { valor: "EM_REVISAO", rotulo: "Em revisão", ajuda: "Aguardando revisão editorial" },
   { valor: "AGENDADO", rotulo: "Agendado", ajuda: "Publica sozinho na hora marcada" },
   { valor: "PUBLICADO", rotulo: "Publicado", ajuda: "No ar imediatamente" },
   { valor: "ARQUIVADO", rotulo: "Arquivado", ajuda: "Sai do ar, endereço preservado" },
@@ -72,10 +75,12 @@ export default function EditorArtigo({
   inicial,
   categorias,
   podePublicar,
+  materiais = [],
 }: {
   inicial?: Partial<Rascunho>;
   categorias: { id: string; nome: string }[];
   podePublicar: boolean;
+  materiais?: { id: string; titulo: string; status: string }[];
 }) {
   const router = useRouter();
   const [artigo, setArtigo] = useState<Rascunho>({ ...VAZIO, ...inicial });
@@ -233,9 +238,26 @@ export default function EditorArtigo({
               <Contador atual={artigo.resumo.length} ideal={300} />
             </div>
 
+            <label className="block text-sm font-medium text-tinta-900">
+              Material vinculado
+              <select
+                value={artigo.materialId}
+                onChange={(e) => definir("materialId", e.target.value)}
+                className={campo}
+              >
+                <option value="">Nenhum</option>
+                {materiais.map((material) => (
+                  <option key={material.id} value={material.id}>
+                    {material.titulo}
+                    {material.status !== "PUBLICADO" ? " (fora do catálogo público)" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
             <EditorTexto
               valorInicial={artigo.conteudo}
               aoMudar={(html) => definir("conteudo", html)}
+              materialVinculado={Boolean(artigo.materialId)}
             />
           </div>
         )}
@@ -435,7 +457,7 @@ export default function EditorArtigo({
 
             <div className="mt-4 space-y-1.5">
               {STATUS.map((s) => {
-                const bloqueado = !podePublicar && s.valor !== "RASCUNHO";
+                const bloqueado = !podePublicar && s.valor !== "RASCUNHO" && s.valor !== "EM_REVISAO";
                 return (
                   <label
                     key={s.valor}

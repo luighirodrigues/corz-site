@@ -12,3 +12,8 @@ backups/
 .env.producao
 .env.teste
 .taste-skill/
+test-results/
+playwright-report/
+*.tsbuildinfo
+var/midia/
+var/midia-teste/
