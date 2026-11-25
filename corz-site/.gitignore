@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+build/
+.env
+.env*.local
+*.log
+.DS_Store
+next-env.d.ts
+.vercel
+backups/
+.env.producao
+.env.teste
+.taste-skill/
