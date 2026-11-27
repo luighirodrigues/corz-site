@@ -1,32 +1,5 @@
 import type { NextConfig } from "next";
 
-/* ------------------------------------------------------------------
-   Aviso de ambiente
-
-   `NEXT_PUBLIC_SITE_URL` é embutida no código durante a compilação, não
-   lida em execução. Isso significa que a decisão "este site pode ser
-   indexado?" é tomada aqui, no build — e trocar a variável depois, no
-   servidor, não muda nada.
-
-   Como é uma decisão silenciosa de consequência cara nos dois sentidos
-   (homologação indexada vira cópia concorrente; produção compilada como
-   homologação nunca aparece no Google), ela é anunciada em voz alta no
-   próprio terminal, no momento em que acontece.
-   ------------------------------------------------------------------ */
-const urlDoSite = (
-  process.env.NEXT_PUBLIC_SITE_URL ?? "https://corz.com.br"
-).replace(/\/$/, "");
-
-const indexavel = urlDoSite.includes("corz.com.br");
-
-console.log(
-  indexavel
-    ? `\n  ● PRODUÇÃO — ${urlDoSite}\n    O site será indexado por buscadores.\n`
-    : `\n  ▲ HOMOLOGAÇÃO — ${urlDoSite}\n` +
-        `    Bloqueado para buscadores: noindex, robots negando tudo, sitemap vazio.\n` +
-        `    Para publicar de verdade, compile com NEXT_PUBLIC_SITE_URL=https://corz.com.br\n`
-);
-
 const nextConfig: NextConfig = {
   /**
    * Empacota o servidor com apenas as dependências que ele realmente usa.
@@ -34,10 +7,16 @@ const nextConfig: NextConfig = {
    * VPS de entrada, onde disco e memória são o recurso escasso.
    */
   output: "standalone",
+  serverExternalPackages: ["ssh2"],
 
   poweredByHeader: false,
 
-  // Barra final consistente evita conteúdo duplicado aos olhos do Google.
+  allowedDevOrigins: ["lp.localhost", "bio.localhost", "me.localhost"],
+
+  // A decisão de canonicalizar a barra passa primeiro pela validação de Host.
+  skipTrailingSlashRedirect: true,
+  // A reescrita usa a mesma autoridade interna que recebeu a requisição.
+  skipProxyUrlNormalize: true,
   trailingSlash: false,
 
   images: {
@@ -47,8 +26,10 @@ const nextConfig: NextConfig = {
     // o Next recusa otimizar a imagem — é o que impede o site de virar
     // proxy de imagem para terceiros.
     remotePatterns: [
-      { protocol: "https", hostname: "**.corz.com.br" },
-      { protocol: "https", hostname: "**.agenciafleck.com.br" },
+      { protocol: "https", hostname: "corz.com.br" },
+      { protocol: "https", hostname: "www.corz.com.br" },
+      { protocol: "https", hostname: "agenciafleck.com.br" },
+      { protocol: "https", hostname: "www.agenciafleck.com.br" },
     ],
     /**
      * Imagens locais.
@@ -70,72 +51,9 @@ const nextConfig: NextConfig = {
     ],
   },
 
-  /**
-   * Endereços antigos de solução.
-   *
-   * Três páginas deixaram de existir por si: "Segurança" virou
-   * "Cibersegurança", "Elo entre telecom e TI" foi incorporada a
-   * "Conectividade e telecom" e "Desenvolvimento de sistemas" a
-   * "Laboratório e desenvolvimento".
-   *
-   * O redirecionamento é permanente de propósito: assim o buscador
-   * transfere a autoridade acumulada para o endereço novo em vez de
-   * tratar o antigo como página morta. Quem tiver o link salvo também
-   * chega ao lugar certo.
-   */
-  async redirects() {
-    return [
-      // As seis frentes antigas viraram quatro. Cada endereço aponta
-      // para a frente que absorveu o assunto, de forma permanente: é o
-      // que transfere ao endereço novo a autoridade já acumulada, em
-      // vez de deixar o buscador tratando o antigo como página morta.
-      {
-        source: "/solucoes/conectividade",
-        destination: "/solucoes/conectividade-redes",
-        permanent: true,
-      },
-      {
-        source: "/solucoes/redes",
-        destination: "/solucoes/conectividade-redes",
-        permanent: true,
-      },
-      {
-        source: "/solucoes/telecom",
-        destination: "/solucoes/conectividade-redes",
-        permanent: true,
-      },
-      {
-        source: "/solucoes/servidores",
-        destination: "/solucoes/cloud-datacenter",
-        permanent: true,
-      },
-      // PABX em nuvem deixou de ser uma frente e virou uma capacidade
-      // dentro de Modern Workplace, junto com o resto do que o usuário
-      // final toca no dia a dia.
-      {
-        source: "/solucoes/pabx-em-nuvem",
-        destination: "/solucoes/modern-workplace",
-        permanent: true,
-      },
-      {
-        source: "/solucoes/laboratorio",
-        destination: "/solucoes/modern-workplace",
-        permanent: true,
-      },
-      {
-        source: "/solucoes/desenvolvimento",
-        destination: "/solucoes/modern-workplace",
-        permanent: true,
-      },
-      {
-        source: "/solucoes/seguranca",
-        destination: "/solucoes/ciberseguranca",
-        permanent: true,
-      },
-    ];
-  },
-
   experimental: {
+    // PDF de até 15 MB e capa de até 3 MB no editor de materiais, além dos campos multipart.
+    proxyClientMaxBodySize: "19mb",
     // Comprime a resposta no próprio Node quando não há proxy fazendo isso.
     optimizePackageImports: ["clsx", "date-fns"],
   },

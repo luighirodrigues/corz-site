@@ -2,6 +2,7 @@ import {
   createCipheriv,
   createDecipheriv,
   createHash,
+  hkdfSync,
   randomBytes,
   timingSafeEqual,
 } from "node:crypto";
@@ -11,28 +12,53 @@ import {
  * hoje, apenas o segredo TOTP do segundo fator.
  *
  * AES-256-GCM: confidencialidade e autenticidade na mesma operação.
- * O formato gravado é `v1.<iv>.<tag>.<conteúdo>`, todos em base64url.
- * O prefixo de versão existe para permitir rotação de algoritmo sem
- * quebrar o que já está no banco.
+ * O formato gravado é `v2.<iv>.<tag>.<conteúdo>`, todos em base64url.
+ * A versão `v1` anterior (derivação direta com SHA-256) continua aceita
+ * na leitura para não invalidar segredos já cadastrados.
  */
 
-const VERSAO = "v1";
+const VERSAO_LEGADA = "v1";
+const VERSAO = "v2";
 
-function chave() {
+export type PropositoSegredo = "2fa" | "curriculo" | "material" | "omnisystem";
+
+const VARIAVEL_PROPOSITO: Partial<Record<PropositoSegredo, string>> = {
+  curriculo: "SEGREDO_CURRICULOS",
+  material: "SEGREDO_MATERIAIS",
+  omnisystem: "SEGREDO_OMNISYSTEM",
+};
+
+function segredoMestre() {
   const bruta = process.env.CIFRA_SEGREDO;
   if (!bruta) {
     throw new Error(
       "CIFRA_SEGREDO ausente. Gere com: openssl rand -base64 32"
     );
   }
-  // Derivamos 32 bytes por SHA-256 para aceitar qualquer comprimento de
-  // entrada sem quebrar quando o operador colar uma frase mais curta.
-  return createHash("sha256").update(bruta).digest();
+  return bruta;
+}
+
+/**
+ * Deriva uma subchave de 32 bytes separada por finalidade com HKDF-SHA256,
+ * permitindo também sobrescrever o segredo de links ou integrações sem
+ * invalidar os segredos de 2FA já gravados.
+ */
+export function subchave(proposito: PropositoSegredo): Buffer {
+  const nomeVar = VARIAVEL_PROPOSITO[proposito];
+  const dedicado = nomeVar ? process.env[nomeVar]?.trim() : undefined;
+  const material = dedicado || segredoMestre();
+  return Buffer.from(
+    hkdfSync("sha256", material, "corz:hkdf:v1", `corz:proposito:${proposito}`, 32)
+  );
+}
+
+function chaveLegada() {
+  return createHash("sha256").update(segredoMestre()).digest();
 }
 
 export function cifrar(texto: string) {
   const iv = randomBytes(12);
-  const cifrador = createCipheriv("aes-256-gcm", chave(), iv);
+  const cifrador = createCipheriv("aes-256-gcm", subchave("2fa"), iv);
   const conteudo = Buffer.concat([
     cifrador.update(texto, "utf8"),
     cifrador.final(),
@@ -48,12 +74,13 @@ export function cifrar(texto: string) {
 
 export function decifrar(pacote: string) {
   const [versao, iv, tag, conteudo] = pacote.split(".");
-  if (versao !== VERSAO || !iv || !tag || !conteudo) {
+  if ((versao !== VERSAO && versao !== VERSAO_LEGADA) || !iv || !tag || !conteudo) {
     throw new Error("Pacote cifrado em formato desconhecido.");
   }
+  const chave = versao === VERSAO ? subchave("2fa") : chaveLegada();
   const decifrador = createDecipheriv(
     "aes-256-gcm",
-    chave(),
+    chave,
     Buffer.from(iv, "base64url")
   );
   decifrador.setAuthTag(Buffer.from(tag, "base64url"));

@@ -56,6 +56,7 @@ export default function PaginaContato() {
       />
 
       <CabecalhoPagina
+        foto="/fotos/reuniao-diretoria.webp"
         rotulo="Fale com a CORZ"
         titulo="Vamos falar sobre o que"
         destaque="sua operação não pode perder."
@@ -93,7 +94,7 @@ export default function PaginaContato() {
                     <span className="rotulo text-petroleo/45">
                       {canal.rotulo}
                     </span>
-                    <h2 className="mt-3 font-display text-[1.125rem] font-semibold tracking-[-0.025em] text-tinta-900">
+                    <h2 className="mt-3 font-display text-[1.125rem] font-semibold tracking-[-0.02em] text-tinta-900">
                       {canal.titulo}
                     </h2>
                     <p className="mt-2 text-[0.875rem] leading-relaxed text-tinta-900/62">
@@ -102,7 +103,7 @@ export default function PaginaContato() {
                     <a
                       href={canal.acao.href}
                       data-cursor="acao"
-                      className="mt-4 inline-flex items-center gap-2 text-[0.9375rem] font-semibold text-[#1D4FD8] transition-colors hover:text-[#153bab]"
+                      className="mt-4 inline-flex items-center gap-2 text-[0.9375rem] font-semibold text-[#3F39BD] transition-colors hover:text-[#322DA0]"
                     >
                       {canal.acao.rotulo}
                       <svg viewBox="0 0 16 16" className="h-3.5 w-3.5">
@@ -140,7 +141,7 @@ export default function PaginaContato() {
                     target="_blank"
                     rel="noopener noreferrer"
                     data-cursor="externo"
-                    className="mt-5 inline-flex items-center gap-2 text-[0.875rem] font-semibold text-[#1D4FD8]"
+                    className="mt-5 inline-flex items-center gap-2 text-[0.875rem] font-semibold text-[#3F39BD]"
                   >
                     Abrir no mapa
                   </a>

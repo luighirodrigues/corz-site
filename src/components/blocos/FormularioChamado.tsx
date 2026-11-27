@@ -1,70 +1,126 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { clsx } from "clsx";
 import { Rotulo } from "@/components/sistema/primitivos";
 import { marcarConversao } from "@/components/sistema/Medicao";
 import { site } from "@/conteudo/site";
+import { CATEGORIAS_CHAMADO } from "@/lib/categorias-chamado";
+
+type Integracao = "triagem" | "pendente" | "enviado" | "falhou" | "incerto" | "enviando" | "descartado";
+
+type Conclusao = { protocolo: string; integracao?: Integracao };
+
+const AVISO_INTEGRACAO: Record<Exclude<Integracao, "enviado">, string> = {
+  triagem:
+    "Recebemos sua solicitação e ela já está registrada com o protocolo acima. Nossa equipe fará a conferência do cadastro antes do encaminhamento — não é preciso reenviar.",
+  pendente:
+    "Recebemos sua solicitação e ela já está registrada com o protocolo acima. O envio ao sistema de atendimento está na fila e será concluído automaticamente — não é preciso reenviar.",
+  enviando:
+    "Recebemos sua solicitação e ela já está registrada com o protocolo acima. O envio ao sistema de atendimento está em andamento — não é preciso reenviar.",
+  falhou:
+    "A solicitação foi registrada. Guarde o protocolo e entre em contato com o suporte para confirmar o atendimento.",
+  incerto:
+    "Recebemos sua solicitação e ela está registrada com o protocolo acima. O sistema de atendimento não confirmou o envio; nossa equipe vai conferir antes de qualquer novo envio — não é preciso reenviar.",
+  descartado:
+    "Sua solicitação foi registrada com o protocolo acima e seguirá em atendimento pela equipe.",
+};
 
 const CRITICIDADES = [
   {
     valor: "parada-total",
     rotulo: "Parada total",
     ajuda: "A unidade não opera",
-    cor: "#E20D50",
+    cor: "#B44A5C",
   },
   {
     valor: "degradado",
     rotulo: "Degradado",
     ajuda: "Opera com falha ou lentidão",
-    cor: "#EBAD28",
+    cor: "#E3A21A",
   },
   {
     valor: "duvida",
     rotulo: "Dúvida ou solicitação",
     ajuda: "Sem impacto na operação",
-    cor: "#00ADE7",
+    cor: "#6993E3",
   },
 ];
 
-const CATEGORIAS = [
-  { valor: "conectividade", rotulo: "Link de internet ou WAN" },
-  { valor: "rede-interna", rotulo: "Rede interna, Wi-Fi ou switch" },
-  { valor: "cloud", rotulo: "Cloud, servidor ou backup" },
-  { valor: "estacao", rotulo: "Computador, e-mail ou acesso" },
-  { valor: "telefonia", rotulo: "Telefonia e PABX" },
-  { valor: "seguranca", rotulo: "Segurança, firewall ou incidente" },
-  { valor: "outro", rotulo: "Outro assunto" },
-];
+function digitosDoDocumento(valor: string) {
+  return valor.replace(/\D/g, "");
+}
 
-export default function FormularioChamado() {
+function documentoValido(valor: string) {
+  if (!/^[0-9./\s-]{1,24}$/.test(valor)) return false;
+  const digitos = digitosDoDocumento(valor);
+  return /^(\d{11}|\d{14})$/.test(digitos) && !/^(\d)\1+$/.test(digitos);
+}
+
+export default function FormularioChamado({
+  integracaoOmnisystem = false,
+}: {
+  integracaoOmnisystem?: boolean;
+}) {
   const [estado, setEstado] = useState<
     "inicial" | "enviando" | "enviado" | "erro"
   >("inicial");
-  const [protocolo, setProtocolo] = useState("");
+  const [conclusao, setConclusao] = useState<Conclusao | null>(null);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [mensagemErro, setMensagemErro] = useState("");
   const [criticidade, setCriticidade] = useState("degradado");
+  const [documento, setDocumento] = useState("");
+  const ultimoEnvio = useRef<{ corpo: string; chave: string } | null>(null);
+  const enviando = useRef(false);
+
+  function limparErroDocumento() {
+    setErros((atuais) => {
+      if (!atuais.documento) return atuais;
+      const proximos = { ...atuais };
+      delete proximos.documento;
+      return proximos;
+    });
+  }
+
+  function aoEditarDocumento(valor: string) {
+    setDocumento(valor);
+    limparErroDocumento();
+  }
 
   async function aoEnviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    if (enviando.current) return;
+
+    const dados = Object.fromEntries(new FormData(evento.currentTarget));
+    const documentoAtual = typeof dados.documento === "string" ? dados.documento : "";
+    if (integracaoOmnisystem && !documentoValido(documentoAtual)) {
+      setErros((atuais) => ({
+        ...atuais,
+        documento: documentoAtual.trim()
+          ? "Informe um CPF ou CNPJ válido."
+          : "Informe o CPF ou CNPJ do cadastro.",
+      }));
+      return;
+    }
+
+    enviando.current = true;
     setEstado("enviando");
     setErros({});
     setMensagemErro("");
 
-    const dados = Object.fromEntries(new FormData(evento.currentTarget).entries());
-
     try {
+      const corpo = JSON.stringify(dados);
+      if (ultimoEnvio.current?.corpo !== corpo) ultimoEnvio.current = { corpo, chave: crypto.randomUUID() };
       const resposta = await fetch("/api/chamados", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(dados),
+        headers: { "Content-Type": "application/json", "Idempotency-Key": ultimoEnvio.current.chave },
+        body: corpo,
       });
       const json = await resposta.json();
 
       if (resposta.ok && json.ok) {
         marcarConversao("abrir_chamado", { formulario: "suporte" });
-        setProtocolo(json.protocolo);
+        setConclusao({ protocolo: json.protocolo, integracao: json.integracao });
         setEstado("enviado");
         return;
       }
@@ -78,33 +134,75 @@ export default function FormularioChamado() {
           "."
       );
       setEstado("erro");
+    } finally {
+      enviando.current = false;
     }
   }
 
-  if (estado === "enviado") {
+  if (estado === "enviado" && conclusao) {
+    const integracaoEmAndamento =
+      conclusao.integracao && conclusao.integracao !== "enviado"
+        ? conclusao.integracao
+        : null;
+    const aberto = integracaoEmAndamento === null;
     return (
-      <div className="rounded-[12px] border border-positivo/40 bg-positivo/[0.06] p-8">
-        <Rotulo cor="petroleo">Chamado aberto</Rotulo>
+      <div
+        role="status"
+        className={clsx(
+          "rounded-[12px] border p-8",
+          aberto
+            ? "border-positivo/40 bg-positivo/[0.06]"
+            : "border-petroleo/20 bg-branco"
+        )}
+      >
+        <Rotulo cor="petroleo">
+          {aberto ? "Chamado aberto" : "Solicitação recebida"}
+        </Rotulo>
         <p className="mt-5 font-mono text-[1.75rem] font-bold tracking-[0.02em] text-tinta-900">
-          {protocolo}
+          {conclusao.protocolo}
         </p>
-        <p className="mt-4 max-w-[48ch] text-[0.9375rem] leading-relaxed text-tinta-900/70">
-          Guarde este protocolo. A primeira resposta acontece em até 3 minutos.
-          Para parada total, ligue também para{" "}
-          <a
-            href={`tel:${site.telefoneE164}`}
-            className="font-semibold text-[#1D4FD8]"
-          >
-            {site.telefone}
-          </a>{" "}
-          . O telefone é o caminho mais rápido para operação parada.
+        <p className="mt-4 max-w-[52ch] text-[0.9375rem] leading-relaxed text-tinta-900/70">
+          {integracaoEmAndamento ? (
+            <>
+              {AVISO_INTEGRACAO[integracaoEmAndamento]}{" "}
+              Para parada total ou retorno imediato, ligue para{" "}
+              <a
+                href={`tel:${site.telefoneE164}`}
+                className="font-semibold text-[#3F39BD]"
+              >
+                {site.telefone}
+              </a>{" "}
+              ou{" "}
+              <a
+                href={site.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[#3F39BD]"
+              >
+                chame no WhatsApp
+              </a>
+              {"."}
+            </>
+          ) : (
+            <>
+              Guarde este protocolo. A primeira resposta acontece em até 3
+              minutos. Para parada total, ligue também para{" "}
+              <a
+                href={`tel:${site.telefoneE164}`}
+                className="font-semibold text-[#3F39BD]"
+              >
+                {site.telefone}
+              </a>
+              {". "}O telefone é o caminho mais rápido para operação parada.
+            </>
+          )}
         </p>
       </div>
     );
   }
 
   const campo =
-    "mt-2 w-full rounded-[10px] border border-petroleo/20 bg-branco px-4 py-3 text-[0.9375rem] text-tinta-900 outline-none transition-colors duration-200 placeholder:text-tinta-900/30 focus:border-[#1D4FD8]";
+    "mt-2 w-full rounded-[10px] border border-petroleo/20 bg-branco px-4 py-3 text-[0.9375rem] text-tinta-900 outline-none transition-colors duration-200 placeholder:text-tinta-900/30 focus:border-[#3F39BD]";
 
   return (
     <form onSubmit={aoEnviar} noValidate className="space-y-7">
@@ -143,7 +241,7 @@ export default function FormularioChamado() {
                 )}
                 style={{ background: item.cor }}
               />
-              <span className="font-display text-[1rem] font-semibold tracking-[-0.022em] text-tinta-900">
+              <span className="font-display text-[1rem] font-semibold tracking-[-0.02em] text-tinta-900">
                 {item.rotulo}
               </span>
               <span className="text-[0.8125rem] text-tinta-900/55">
@@ -168,17 +266,53 @@ export default function FormularioChamado() {
             id="categoria"
             name="categoria"
             required
-            defaultValue="conectividade"
+            defaultValue="tecnologia"
             className={campo}
           >
-            {CATEGORIAS.map((c) => (
-              <option key={c.valor} value={c.valor}>
-                {c.rotulo}
+            {Object.entries(CATEGORIAS_CHAMADO).map(([valor, rotulo]) => (
+              <option key={valor} value={valor}>
+                {rotulo}
               </option>
             ))}
           </select>
         </div>
       </div>
+
+      {integracaoOmnisystem && (
+        <div>
+          <label htmlFor="documento" className="rotulo text-petroleo/60">
+            CPF ou CNPJ do cadastro
+            <span className="ml-1 text-negativo">*</span>
+          </label>
+          <input
+            id="documento"
+            name="documento"
+            type="text"
+            inputMode="numeric"
+            maxLength={24}
+            required
+            autoComplete="off"
+            value={documento}
+            onChange={(evento) => aoEditarDocumento(evento.target.value)}
+            aria-invalid={erros.documento ? true : undefined}
+            aria-describedby="documento-ajuda"
+            className={clsx(campo, erros.documento && "border-negativo")}
+            placeholder="Somente números, com ou sem pontuação"
+          />
+          <p
+            id="documento-ajuda"
+            aria-live="polite"
+            className={clsx(
+              "mt-1.5 text-[0.75rem]",
+              erros.documento ? "text-negativo" : "text-tinta-900/45"
+            )}
+          >
+            {erros.documento
+              ? erros.documento
+              : "Usamos o documento apenas para auxiliar na triagem do atendimento."}
+          </p>
+        </div>
+      )}
 
       <div>
         <label htmlFor="descricao" className="rotulo text-petroleo/60">
@@ -211,7 +345,7 @@ export default function FormularioChamado() {
           type="submit"
           disabled={estado === "enviando"}
           data-cursor="acao"
-          className="inline-flex items-center justify-center rounded-[10px] bg-[#1D4FD8] px-7 py-4 text-[0.9375rem] font-semibold text-branco transition-colors duration-300 hover:bg-[#153bab] disabled:opacity-50"
+          className="inline-flex items-center justify-center rounded-[10px] bg-[#3F39BD] px-7 py-4 text-[0.9375rem] font-normal text-branco transition-colors duration-300 hover:bg-[#322DA0] disabled:opacity-50 tracking-[0.03em]"
         >
           {estado === "enviando" ? "Abrindo chamado…" : "Abrir chamado"}
         </button>
@@ -220,7 +354,7 @@ export default function FormularioChamado() {
           target="_blank"
           rel="noopener noreferrer"
           data-cursor="externo"
-          className="text-[0.875rem] font-semibold text-tinta-900/70 transition-colors hover:text-[#1D4FD8]"
+          className="text-[0.875rem] font-semibold text-tinta-900/70 transition-colors hover:text-[#3F39BD]"
         >
           Operação parada agora? Chame no WhatsApp →
         </a>

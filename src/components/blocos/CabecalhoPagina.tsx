@@ -1,4 +1,6 @@
+import LuzMarca from "@/components/sistema/LuzMarca";
 import Link from "next/link";
+import Image from "next/image";
 import { Destaque, Envelope, Rotulo } from "@/components/sistema/primitivos";
 import Revelar from "@/components/sistema/Revelar";
 import Icone, { type ChaveIcone } from "@/components/marca/Icones";
@@ -15,7 +17,8 @@ export default function CabecalhoPagina({
   indice,
   aside,
   icone,
-  corIcone = "#00ADE7",
+  corIcone = "#6993E3",
+  foto,
 }: {
   rotulo: string;
   titulo: string;
@@ -28,19 +31,20 @@ export default function CabecalhoPagina({
   /** Diagrama da solução, quando a página tem um. */
   icone?: ChaveIcone;
   corIcone?: string;
+  /** Foto tratada em /public/fotos, na metade direita. */
+  foto?: string;
 }) {
   return (
-    <section className="sup-escura relative overflow-hidden bg-tinta-950 text-branco">
+    <section className="sup-escura relative overflow-hidden gradiente-1 granulado text-branco tem-luz">
+      <LuzMarca variante={1} foto={Boolean(foto)} />
       <div aria-hidden className="absolute inset-0">
         <div className="malha-escura absolute inset-0 opacity-55" />
-        <div
-          className="absolute right-[-16%] top-[-30%] h-[42rem] w-[42rem] rounded-full opacity-35"
-          style={{
-            background:
-              "radial-gradient(circle, #3F39BD 0%, #2C3191 40%, transparent 70%)",
-          }}
-        />
       </div>
+      {foto && (
+        <div className="foto-marca">
+          <Image src={foto} alt="" fill priority sizes="(min-width: 1024px) 90vw, 1px" />
+        </div>
+      )}
 
       <Envelope className="relative pb-16 pt-[calc(var(--altura-cabecalho)+3rem)] sm:pb-20 sm:pt-[calc(var(--altura-cabecalho)+4.5rem)]">
         {migalhas && migalhas.length > 0 && (
@@ -66,7 +70,7 @@ export default function CabecalhoPagina({
         )}
 
         <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
-          <div className={aside ? "min-w-0 lg:col-span-7" : "min-w-0 lg:col-span-9"}>
+          <div className={aside ? "min-w-0 lg:col-span-7" : foto ? "relative z-10 min-w-0 lg:col-span-6" : "min-w-0 lg:col-span-9"}>
             <Revelar>
               <div className="flex items-center gap-5">
                 {icone && (
@@ -83,12 +87,11 @@ export default function CabecalhoPagina({
                     {indice}
                   </span>
                 )}
-                <Rotulo cor="ciano">{rotulo}</Rotulo>
               </div>
             </Revelar>
 
             <Revelar atraso={80}>
-              <h1 className="mt-7 font-display text-[clamp(2.125rem,5.4vw,4rem)] font-bold leading-[1.0] tracking-[-0.042em]">
+              <h1 className={`${icone || indice ? "mt-7" : ""} font-display text-[clamp(2.125rem,5.4vw,4rem)] font-bold leading-[1.12] tracking-[-0.02em]`}>
                 {titulo}
                 {destaque && (
                   <>

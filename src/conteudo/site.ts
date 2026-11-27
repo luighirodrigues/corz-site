@@ -8,9 +8,8 @@ export const site = {
   nome: "CORZ",
   nomeCompleto: "CORZ Tecnologia",
   razaoSocial: "CORZ Tecnologia Ltda",
-  assinatura: "Tecnologia sem dor de cabeça.",
   descricao:
-    "A CORZ mantém no ar a operação de empresas com múltiplas unidades: conectividade gerenciada, redes corporativas, segurança e continuidade operacional monitoradas 24/7 a partir de Pelotas/RS.",
+    "A CORZ mantém no ar a operação de empresas com múltiplas unidades: conectividade, redes, segurança e continuidade operacional monitoradas 24/7 de Pelotas/RS.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://corz.com.br",
   cnpj: "43.144.676/0001-61",
   fundacao: "2012",
@@ -98,10 +97,10 @@ export function provasDeAgora() {
     detalhe: "Agilidade no atendimento, sem fila preferencial",
   },
   {
-    valor: "4",
-    sufixo: " bi de reais",
-    prefixo: "+ ",
-    rotulo: "em operações protegidas",
+    valor: "5",
+    sufixo: " bi",
+    prefixo: "+",
+    rotulo: "de reais em operações protegidas",
     detalhe: "Faturamento sob nossa cibersegurança",
   },
   ] as const;
@@ -239,7 +238,7 @@ export const navegacao: GrupoNavegacao[] = [
     filhos: [
       { rotulo: "Conectividade & Redes", href: "/solucoes/conectividade-redes" },
       { rotulo: "Cloud & Datacenter", href: "/solucoes/cloud-datacenter" },
-      { rotulo: "Modern Workplace", href: "/solucoes/modern-workplace" },
+      { rotulo: "TI e Produtividade", href: "/solucoes/ti-produtividade" },
       { rotulo: "Cibersegurança", href: "/solucoes/ciberseguranca" },
     ],
   },
@@ -247,9 +246,8 @@ export const navegacao: GrupoNavegacao[] = [
     rotulo: "Sobre",
     href: "/sobre",
     filhos: [
-      { rotulo: "Nosso time", href: "/sobre/equipe", oculto: true },
+      { rotulo: "Nossa História", href: "/sobre" },
       { rotulo: "Trabalhe conosco", href: "/sobre/carreiras" },
-      { rotulo: "CORZ na mídia", href: "/sobre/imprensa", oculto: true },
     ],
   },
   {
@@ -260,7 +258,8 @@ export const navegacao: GrupoNavegacao[] = [
       { rotulo: "Perguntas frequentes", href: "/suporte/faq" },
     ],
   },
-  { rotulo: "Blog", href: "/blog", oculto: true },
+  { rotulo: "Blog", href: "/blog" },
+  { rotulo: "Materiais", href: "/materiais" },
   { rotulo: "Podcast", href: "/podcast", oculto: true },
   { rotulo: "Contato", href: "/contato" },
 ];
@@ -270,20 +269,19 @@ export const rodape: Record<
   ItemNavegacao[]
 > = {
   institucional: [
-    { rotulo: "Sobre a CORZ", href: "/sobre" },
-    { rotulo: "Nosso time", href: "/sobre/equipe", oculto: true },
+    { rotulo: "Nossa História", href: "/sobre" },
     { rotulo: "Trabalhe conosco", href: "/sobre/carreiras" },
-    { rotulo: "CORZ na mídia", href: "/sobre/imprensa", oculto: true },
     { rotulo: "Contato", href: "/contato" },
   ],
   solucoes: [
     { rotulo: "Conectividade & Redes", href: "/solucoes/conectividade-redes" },
     { rotulo: "Cloud & Datacenter", href: "/solucoes/cloud-datacenter" },
-    { rotulo: "Modern Workplace", href: "/solucoes/modern-workplace" },
+    { rotulo: "TI e Produtividade", href: "/solucoes/ti-produtividade" },
     { rotulo: "Cibersegurança", href: "/solucoes/ciberseguranca" },
   ],
   conteudo: [
-    { rotulo: "Blog", href: "/blog", oculto: true },
+    { rotulo: "Blog", href: "/blog" },
+    { rotulo: "Materiais", href: "/materiais" },
     { rotulo: "Podcast", href: "/podcast", oculto: true },
     { rotulo: "Abrir chamado", href: "/suporte/abrir-chamado" },
     { rotulo: "Perguntas frequentes", href: "/suporte/faq" },

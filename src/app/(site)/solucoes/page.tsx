@@ -1,3 +1,4 @@
+import SelosParceiros from "@/components/blocos/SelosParceiros";
 import type { Metadata } from "next";
 import Link from "next/link";
 import CabecalhoPagina from "@/components/blocos/CabecalhoPagina";
@@ -6,8 +7,8 @@ import FaixaComercial from "@/components/blocos/FaixaComercial";
 import Perguntas from "@/components/blocos/Perguntas";
 import Revelar from "@/components/sistema/Revelar";
 import Icone from "@/components/marca/Icones";
-import { Envelope, Rotulo, Destaque } from "@/components/sistema/primitivos";
-import { solucoes, pilares } from "@/conteudo/solucoes";
+import { Envelope } from "@/components/sistema/primitivos";
+import { solucoes } from "@/conteudo/solucoes";
 import {
   metadados,
   DadosEstruturados,
@@ -20,7 +21,7 @@ import {
 export const metadata: Metadata = metadados({
   titulo: "Soluções: infraestrutura crítica ponta a ponta",
   descricao:
-    "Conectividade e Redes, Cloud e Datacenter, Modern Workplace e Cibersegurança. Quatro frentes que sustentam a operação inteira de empresas que não podem parar.",
+    "Conectividade e Redes, Cloud e Datacenter, TI e Produtividade e Cibersegurança. Quatro frentes que sustentam a operação inteira de empresas que não podem parar.",
   caminho: "/solucoes",
 });
 
@@ -76,15 +77,18 @@ export default function PaginaSolucoes() {
       />
 
       <CabecalhoPagina
+        foto="/fotos/datacenter.webp"
         rotulo="O que a CORZ pratica"
         titulo="Uma operação de rede inteira,"
         destaque="cuidada ponta a ponta."
-        texto="Da porta de entrada de cada unidade até o servidor onde o sistema de gestão roda. A CORZ não vende produto isolado: responde pelo conjunto que mantém a empresa faturando."
+        texto="Da porta de entrada de cada unidade até o servidor onde o sistema de gestão está hospedado. A CORZ é capacitada para fornecer soluções integradas para a infraestrutura de empresas."
         migalhas={[
           { nome: "Início", caminho: "/" },
           { nome: "Soluções", caminho: "/solucoes" },
         ]}
       />
+
+      <SelosParceiros />
 
       {/* Frentes de atuação */}
       <section className="bg-papel-000 py-20 sm:py-24">
@@ -118,7 +122,7 @@ export default function PaginaSolucoes() {
                       </span>
                     </div>
 
-                    <h2 className="mt-7 font-display text-[clamp(1.375rem,2.2vw,1.75rem)] font-bold leading-[1.1] tracking-[-0.03em] text-tinta-900">
+                    <h2 className="mt-7 font-display text-[clamp(1.375rem,2.2vw,1.75rem)] font-bold leading-[1.1] tracking-[-0.02em] text-tinta-900">
                       {s.nome}
                     </h2>
 
@@ -139,7 +143,7 @@ export default function PaginaSolucoes() {
                       ))}
                     </ul>
 
-                    <span className="mt-7 inline-flex items-center gap-2.5 text-[0.875rem] font-semibold text-[#1D4FD8]">
+                    <span className="mt-7 inline-flex items-center gap-2.5 text-[0.875rem] font-semibold text-[#3F39BD]">
                       Ver como funciona
                       <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1">
                         <path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square" />
@@ -158,66 +162,6 @@ export default function PaginaSolucoes() {
         texto="O diagnóstico responde isso com dado. Levantamos disponibilidade, custo de telecom e exposição de segurança antes de qualquer proposta."
       />
 
-      {/* Três camadas */}
-      <section className="sup-escura relative overflow-hidden bg-tinta-950 py-20 text-branco sm:py-24">
-                <Envelope className="relative">
-          <Revelar>
-            <Rotulo cor="ciano">Como a parceria se organiza</Rotulo>
-            <h2 className="mt-6 max-w-[26ch] font-display text-[clamp(1.75rem,3.6vw,2.75rem)] font-bold leading-[1.04] tracking-[-0.038em]">
-              A CORZ não vende ferramenta.{" "}
-              <Destaque>Vende continuidade.</Destaque>
-            </h2>
-            <p className="mt-6 max-w-[54ch] text-[1.0625rem] leading-[1.62] text-branco/58">
-              As frentes acima são o meio. O que a empresa contrata são três
-              camadas de atuação que existem ao mesmo tempo, e que definem a
-              profundidade da parceria.
-            </p>
-          </Revelar>
-
-          <div className="mt-12 grid gap-4 lg:grid-cols-3">
-            {pilares.map((pilar, i) => (
-              <Revelar
-                key={pilar.chave}
-                atraso={i * 80}
-                className="relative overflow-hidden rounded-[var(--radius-bloco)] border border-branco/10 bg-branco/[0.028] p-8 transition-colors duration-400 hover:border-branco/22 hover:bg-branco/[0.055]"
-              >
-                <span
-                  aria-hidden
-                  className="absolute inset-x-0 top-0 h-1"
-                  style={{ background: pilar.cor }}
-                />
-                <h3
-                  className="font-display text-[1.625rem] font-bold tracking-[-0.032em]"
-                  style={{ color: pilar.cor }}
-                >
-                  {pilar.nome}
-                </h3>
-                <p className="mt-1.5 text-[0.9375rem] font-medium text-branco/45">
-                  {pilar.resumo}
-                </p>
-                <p className="mt-5 text-[0.9375rem] leading-[1.66] text-branco/62">
-                  {pilar.descricao}
-                </p>
-                <ul className="mt-7 space-y-2.5 border-t border-branco/10 pt-6">
-                  {pilar.itens.map((item) => (
-                    <li
-                      key={item}
-                      className="flex items-start gap-3 text-[0.875rem] leading-snug text-branco/62"
-                    >
-                      <span
-                        aria-hidden
-                        className="mt-[0.5rem] h-[3px] w-3 shrink-0 rounded-full"
-                        style={{ background: pilar.cor, opacity: 0.8 }}
-                      />
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              </Revelar>
-            ))}
-          </div>
-        </Envelope>
-      </section>
 
       <Perguntas itens={FAQ} titulo="Como funciona trabalhar com a CORZ" />
 

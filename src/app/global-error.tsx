@@ -28,7 +28,7 @@ export default function ErroGlobal({
           alignItems: "center",
           justifyContent: "center",
           padding: "3rem 1.25rem",
-          background: "#00131f",
+          background: "#07062C",
           color: "#ffffff",
           fontFamily:
             "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
@@ -40,7 +40,7 @@ export default function ErroGlobal({
               margin: 0,
               fontSize: "0.9375rem",
               fontWeight: 600,
-              color: "#00ade7",
+              color: "#6993E3",
             }}
           >
             CORZ Tecnologia
@@ -75,7 +75,7 @@ export default function ErroGlobal({
               borderRadius: "10px",
               border: 0,
               background: "#ffffff",
-              color: "#00131f",
+              color: "#07062C",
               fontSize: "0.9375rem",
               fontWeight: 600,
               cursor: "pointer",

@@ -7,7 +7,7 @@ o que reprova. Confira os quatro antes de decidir.
 
 ## Os quatro requisitos
 
-### 1. Node.js 20.9 ou superior — eliminatório
+### 1. Node.js 24 — eliminatório
 
 O Next.js 16 exige `>=20.9.0`. Muita hospedagem compartilhada ainda
 oferece Node 16 ou 18. Se a sua para no 18, **não roda**, e não há

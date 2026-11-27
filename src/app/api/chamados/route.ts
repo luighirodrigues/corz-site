@@ -1,37 +1,20 @@
-import { db, esquema } from "@/db";
-import { esquemaChamado, errosDe } from "@/lib/validacao";
-import { ipDoCliente, limitar, respostaJson, mesmaOrigem } from "@/lib/requisicao";
+import { after } from "next/server";
+import { z } from "zod";
+import { db } from "@/db";
+import { abrirChamado, ErroChamado, excedeuLimiteDiarioChamado, localizarAberturaChamado } from "@/lib/chamados";
 import { enviarAviso } from "@/lib/email";
-import type { z } from "zod";
+import { processarAviso } from "@/lib/notificacoes";
+import {
+  consultarClienteOmnisystem,
+  documentoOmnisystem,
+  identificarDocumentoOmnisystem,
+  omnisystemAtivo,
+} from "@/lib/omnisystem";
+import { ErroCorpoGrande, ipDoCliente, lerJsonLimitado, respostaJson, mesmaOrigem } from "@/lib/requisicao";
+import { esquemaChamado, errosDe } from "@/lib/validacao";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const CRITICIDADE = {
-  "parada-total": "Parada total",
-  degradado: "Degradado",
-  duvida: "Dúvida ou solicitação",
-} as const;
-
-/**
- * Rótulo legível de cada categoria, para o e-mail que chega ao plantão.
- *
- * O tipo vem do esquema de validação de propósito: acrescentar uma
- * categoria lá e esquecer daqui passa a ser erro de compilação, não uma
- * linha "undefined" no meio de um chamado de operação parada.
- */
-const CATEGORIA: Record<
-  z.infer<typeof esquemaChamado>["categoria"],
-  string
-> = {
-  conectividade: "Link de internet ou WAN",
-  "rede-interna": "Rede interna, Wi-Fi ou switch",
-  cloud: "Cloud, servidor ou backup",
-  estacao: "Computador, e-mail ou acesso",
-  telefonia: "Telefonia e PABX",
-  seguranca: "Segurança, firewall ou incidente",
-  outro: "Outro assunto",
-};
 
 export async function POST(req: Request) {
   if (!(await mesmaOrigem(req))) {
@@ -40,95 +23,60 @@ export async function POST(req: Request) {
 
   const ip = await ipDoCliente();
 
-  // Limite mais generoso que o de leads: chamado urgente pode ser
-  // reenviado por ansiedade, e travar isso seria pior que o abuso.
-  const taxa = limitar(`chamado:${ip}`, { limite: 12, janelaMs: 10 * 60_000 });
-  if (!taxa.permitido) {
-    return respostaJson(
-      {
-        ok: false,
-        erro: "Muitas aberturas seguidas. Se for urgente, ligue para (53) 3027-2698.",
-      },
-      429
-    );
-  }
-
   let corpo: unknown;
   try {
-    corpo = await req.json();
-  } catch {
+    corpo = await lerJsonLimitado(req);
+  } catch (erro) {
+    if (erro instanceof ErroCorpoGrande) {
+      return respostaJson({ ok: false, erro: "Requisição muito grande." }, 413);
+    }
     return respostaJson({ ok: false, erro: "Requisição inválida." }, 400);
   }
-
   const analise = esquemaChamado.safeParse(corpo);
-  if (!analise.success) {
-    return respostaJson(
-      { ok: false, erros: errosDe(analise.error as z.ZodError) },
-      422
-    );
+  if (!analise.success) return respostaJson({ ok: false, erros: errosDe(analise.error) }, 422);
+  if (analise.data.site) return respostaJson({ ok: true, protocolo: "—" });
+
+  const cabecalho = req.headers.get("idempotency-key");
+  const chave = z.uuid().optional().safeParse(cabecalho ?? undefined);
+  if (!chave.success) return respostaJson({ ok: false, erro: "Identificador de envio inválido." }, 422);
+  const chaveAbertura = chave.data?.toLowerCase();
+  const integrado = omnisystemAtivo();
+  const documento = documentoOmnisystem(z.object({ documento: z.unknown() }).safeParse(corpo).data?.documento);
+  if (integrado && !documento) return respostaJson({ ok: false, erros: { documento: "Informe um CPF ou CNPJ válido." } }, 422);
+  if (integrado && !chaveAbertura) return respostaJson({ ok: false, erro: "Atualize a página e tente novamente." }, 422);
+
+  try {
+    const documentoHash = documento && chaveAbertura ? identificarDocumentoOmnisystem(documento, chaveAbertura) : undefined;
+    let chamado = chaveAbertura ? await localizarAberturaChamado(analise.data, chaveAbertura, documentoHash) : null;
+    if (!chamado) {
+      if (await excedeuLimiteDiarioChamado(db, ip, analise.data.email)) {
+        return respostaJson({
+          ok: false,
+          erro: "Limite diário de abertura de chamados atingido. Se for urgente, ligue para (53) 3027-2698.",
+        }, 429);
+      }
+      if (integrado && documento && documentoHash) {
+        const cliente = await consultarClienteOmnisystem(documento, analise.data.email).catch(() => null);
+        chamado = cliente
+          ? await abrirChamado(analise.data, chaveAbertura, ip, {
+              clienteId: cliente.id,
+              documentoHash,
+              emailVerificado: cliente.emailVerificado,
+            })
+          : await abrirChamado(analise.data, chaveAbertura, ip);
+      } else {
+        chamado = await abrirChamado(analise.data, chaveAbertura, ip);
+      }
+    }
+    after(async () => { await processarAviso(enviarAviso, chamado.chaveAviso); });
+    if (!integrado) return respostaJson({ ok: true, protocolo: chamado.protocolo });
+    return respostaJson({ ok: true, protocolo: chamado.protocolo, integracao: "triagem" }, 202);
+  } catch (erro) {
+    if (erro instanceof ErroChamado) return respostaJson({ ok: false, erro: erro.message }, erro.status);
+    console.error("[corz] Não foi possível gravar a abertura de um chamado.");
+    return respostaJson({
+      ok: false,
+      erro: "Não foi possível confirmar a abertura. Tente novamente ou, se for urgente, ligue para (53) 3027-2698.",
+    }, 503);
   }
-
-  const d = analise.data;
-  if (d.site) return respostaJson({ ok: true, protocolo: "—" });
-
-  const protocolo = `CZ-${Date.now().toString(36).toUpperCase().slice(-6)}`;
-
-  const mensagem = [
-    `Protocolo: ${protocolo}`,
-    `Criticidade: ${CRITICIDADE[d.criticidade]}`,
-    `Categoria: ${CATEGORIA[d.categoria]}`,
-    d.unidade ? `Unidade: ${d.unidade}` : null,
-    "",
-    d.descricao,
-  ]
-    .filter(Boolean)
-    .join("\n");
-
-  await db.insert(esquema.leads).values({
-    nome: d.nome,
-    email: d.email,
-    telefone: d.telefone,
-    empresa: d.empresa,
-    interesse: CRITICIDADE[d.criticidade],
-    mensagem,
-    origem: "SUPORTE",
-    pagina: "/suporte/abrir-chamado",
-    ip,
-  });
-
-  /* Chamado urgente vira e-mail imediato. É o único caminho que toca
-     alguém fora do horário — o painel só é visto por quem abre o
-     painel, e uma unidade parada às duas da manhã não pode esperar
-     isso. Cabeçalho de prioridade quando é parada total, para o
-     cliente de e-mail destacar na caixa de entrada. */
-  await enviarAviso({
-    para: process.env.EMAIL_CHAMADOS,
-    urgente: d.criticidade === "parada-total",
-    assunto: `[${CRITICIDADE[d.criticidade]}] ${protocolo} — ${d.empresa}`,
-    titulo: `${protocolo} · ${CRITICIDADE[d.criticidade]}`,
-    resumo: `${d.nome}, da ${d.empresa}, abriu um chamado de ${CATEGORIA[d.categoria].toLowerCase()}.`,
-    responderPara: d.email,
-    campos: [
-      { rotulo: "Protocolo", valor: protocolo },
-      { rotulo: "Criticidade", valor: CRITICIDADE[d.criticidade] },
-      { rotulo: "Categoria", valor: CATEGORIA[d.categoria] },
-      { rotulo: "Empresa", valor: d.empresa },
-      { rotulo: "Unidade", valor: d.unidade },
-      { rotulo: "Nome", valor: d.nome },
-      { rotulo: "E-mail", valor: d.email },
-      { rotulo: "Telefone", valor: d.telefone },
-      { rotulo: "Descrição", valor: d.descricao },
-      {
-        rotulo: "Aberto em",
-        valor: new Intl.DateTimeFormat("pt-BR", {
-          timeZone: "America/Sao_Paulo",
-          dateStyle: "short",
-          timeStyle: "medium",
-        }).format(new Date()),
-      },
-      { rotulo: "IP", valor: ip },
-    ],
-  });
-
-  return respostaJson({ ok: true, protocolo });
 }

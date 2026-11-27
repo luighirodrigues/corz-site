@@ -1,8 +1,8 @@
+import LuzMarca from "@/components/sistema/LuzMarca";
 import Link from "next/link";
 import Logo from "@/components/marca/Logo";
 import { rodape, site } from "@/conteudo/site";
 import { visiveis } from "@/lib/visibilidade";
-import { Rotulo } from "@/components/sistema/primitivos";
 
 const colunas = [
   { titulo: "Soluções", itens: visiveis(rodape.solucoes) },
@@ -14,20 +14,10 @@ export default function Rodape() {
   const ano = new Date().getFullYear();
 
   return (
-    <footer className="sup-escura relative overflow-hidden bg-tinta-950 text-branco">
-      <div className="malha-escura absolute inset-0 opacity-45" aria-hidden />
+    <footer className="sup-escura relative overflow-hidden gradiente-4 granulado junta-topo text-branco tem-luz">
+      <LuzMarca variante={4} />
 
       <div className="relative mx-auto w-full max-w-[84rem] px-5 sm:px-8">
-        {/* Assinatura em escala editorial */}
-        <div className="border-b border-branco/10 py-16 sm:py-24">
-          <Rotulo cor="ciano">Desde {site.fundacao} · {site.cidade}/{site.uf}</Rotulo>
-          <p className="mt-6 font-display text-[clamp(2.25rem,7vw,5.25rem)] font-bold leading-[0.92] tracking-[-0.04em]">
-            Tecnologia sem
-            <br />
-            dor de cabeça.
-          </p>
-        </div>
-
         <div className="grid gap-12 py-14 md:grid-cols-12 md:gap-8">
           <div className="md:col-span-4">
             <Logo className="h-7" />
@@ -114,12 +104,6 @@ export default function Rodape() {
               <div>
                 <dt className="text-branco/40">Comercial</dt>
                 <dd className="text-branco/70">{site.atendimento.comercial}</dd>
-              </div>
-              <div>
-                <dt className="text-branco/40">Suporte</dt>
-                <dd className="text-branco/70">
-                  Primeira resposta em até {site.atendimento.slaPrimeiraResposta}
-                </dd>
               </div>
             </dl>
           </div>

@@ -49,3 +49,18 @@ www.{$DOMINIO} {
 		format json
 	}
 }
+
+# Para isolar o painel em host dedicado (CORZ_ORIGEM_PAINEL=https://painel.corz.com.br):
+# painel.{$DOMINIO} {
+# 	encode zstd gzip
+# 	header {
+# 		-Server
+# 		-X-Powered-By
+# 		Cache-Control "no-store, no-cache, must-revalidate, private"
+# 	}
+# 	reverse_proxy site:3000 {
+# 		health_uri /api/saude
+# 		health_interval 30s
+# 		health_timeout 5s
+# 	}
+# }

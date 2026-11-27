@@ -40,8 +40,8 @@ const PERGUNTAS: Pergunta[] = [
     pergunta: "Quanto tempo sua empresa consegue operar sem internet?",
     resposta:
       "Falha vai acontecer. Link cai, equipamento queima, operadora erra. O que separa a empresa madura da empresa exposta não é evitar a falha, é o que já estava pronto antes dela.",
-    consequencia: "Sem plano, a média para voltar é medida em horas.",
-    cor: "#00ADE7",
+    consequencia: "Sem um planejamento claro, sua operação absorve o prejuízo.",
+    cor: "#6993E3",
   },
   {
     chave: "redes",
@@ -59,7 +59,7 @@ const PERGUNTAS: Pergunta[] = [
     resposta:
       "O ataque não entra pela matriz blindada. Entra pela unidade que ninguém está olhando e caminha até onde estão os dados que sustentam a operação inteira.",
     consequencia: "A folha continua correndo. O faturamento, não.",
-    cor: "#E20D50",
+    cor: "#B44A5C",
   },
   {
     chave: "escala",
@@ -68,7 +68,7 @@ const PERGUNTAS: Pergunta[] = [
     resposta:
       "O problema nunca é crescer, é crescer sem sustentação. Mais unidades, mais usuários, mais sistemas, e a mesma estrutura de cinco anos atrás segurando tudo.",
     consequencia: "A estrutura avisa que não aguentava depois de não aguentar.",
-    cor: "#89E20D",
+    cor: "#6993E3",
   },
 ];
 
@@ -95,14 +95,9 @@ export default function QuatroPerguntas() {
         <div className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-14">
           {/* Título */}
           <Revelar className="min-w-0 lg:col-span-4">
-            <Rotulo cor="petroleo">Como pensamos infraestrutura</Rotulo>
-            <h2 className="mt-4 font-display text-[clamp(1.625rem,3.2vw,2.375rem)] font-bold leading-[1.04] tracking-[-0.038em] text-tinta-900">
-              Quatro perguntas que sustentam toda operação crítica.
+            <h2 className="font-display text-[clamp(1.625rem,3.2vw,2.375rem)] font-bold leading-[1.12] tracking-[-0.02em] text-tinta-900">
+              Quatro perguntas que circundam toda operação crítica.
             </h2>
-            <p className="mt-4 max-w-[34ch] text-[0.9375rem] leading-relaxed text-tinta-900/55">
-              Se alguma delas ficou sem resposta na sua empresa, é por ali que a
-              conversa começa.
-            </p>
           </Revelar>
 
           {/* Abas e painel */}
@@ -166,7 +161,7 @@ export default function QuatroPerguntas() {
                 key={item.chave}
                 className="painel-pergunta bg-papel-000 p-7 sm:p-9"
               >
-                <p className="font-display text-[clamp(1.25rem,2.4vw,1.75rem)] font-bold leading-[1.12] tracking-[-0.03em] text-tinta-900">
+                <p className="font-display text-[clamp(1.25rem,2.4vw,1.75rem)] font-bold leading-[1.12] tracking-[-0.02em] text-tinta-900">
                   {item.pergunta}
                 </p>
                 <p className="mt-4 max-w-[62ch] text-[0.9375rem] leading-[1.7] text-tinta-900/68">
@@ -185,7 +180,7 @@ export default function QuatroPerguntas() {
                   <Link
                     href="/contato"
                     data-cursor="acao"
-                    className="group inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap text-[0.875rem] font-semibold text-[#1D4FD8] transition-colors hover:text-[#153bab]"
+                    className="group inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap text-[0.875rem] font-semibold text-[#3F39BD] transition-colors hover:text-[#322DA0]"
                   >
                     Quero esses dados em meu negócio
                     <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1">

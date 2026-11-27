@@ -8,6 +8,76 @@
       "when": 1786935099780,
       "tag": "0000_majestic_black_cat",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795637802604,
+      "tag": "0001_acesso_admin",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795637893270,
+      "tag": "0002_leads_checklist",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795638526960,
+      "tag": "0003_fila_notificacoes",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795639675049,
+      "tag": "0004_curriculos",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795639862019,
+      "tag": "0005_chamados",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795640170778,
+      "tag": "0006_salesforce",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795640666968,
+      "tag": "0007_midias",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795640826372,
+      "tag": "0008_materiais_editorial",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795796064028,
+      "tag": "0009_purple_havok",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795812722826,
+      "tag": "0010_furry_gunslinger",
+      "breakpoints": true
     }
   ]
 }

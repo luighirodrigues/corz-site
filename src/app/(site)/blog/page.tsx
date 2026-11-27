@@ -78,10 +78,10 @@ export default async function PaginaBlog({
       />
 
       <CabecalhoPagina
+        foto="/fotos/escritorio-operacao.webp"
         rotulo="Conteúdo"
         titulo="O que a gente aprende"
         destaque="quando a operação para."
-        texto="Nada de listinha genérica de tendências. Escrevemos sobre o que vimos quebrar de verdade, quanto custou e o que teria evitado."
         migalhas={[
           { nome: "Início", caminho: "/" },
           { nome: "Blog", caminho: "/blog" },
@@ -132,7 +132,7 @@ export default async function PaginaBlog({
 
           {artigos.length === 0 ? (
             <div className="rounded-[10px] border border-dashed border-petroleo/22 px-8 py-20 text-center">
-              <p className="font-display text-[1.375rem] font-bold tracking-[-0.03em] text-tinta-900">
+              <p className="font-display text-[1.375rem] font-bold tracking-[-0.02em] text-tinta-900">
                 Ainda não há artigos publicados aqui.
               </p>
               <p className="mx-auto mt-3 max-w-[44ch] text-[0.9375rem] leading-relaxed text-tinta-900/55">
@@ -141,7 +141,7 @@ export default async function PaginaBlog({
               </p>
               <Link
                 href="/contato"
-                className="mt-7 inline-block rounded-[10px] bg-[#1D4FD8] px-6 py-3.5 text-[0.9375rem] font-semibold text-branco"
+                className="mt-7 inline-block rounded-[10px] bg-[#3F39BD] px-6 py-3.5 text-[0.9375rem] font-normal text-branco tracking-[0.03em]"
               >
                 Solicitar diagnóstico
               </Link>
@@ -168,15 +168,14 @@ export default async function PaginaBlog({
                         className="aspect-[16/10] w-full rounded-[var(--radius-bloco)] border border-petroleo/12 lg:col-span-7"
                         style={{
                           background:
-                            "linear-gradient(135deg, #eef2f5 0%, #dfe6ec 45%, #f6f8fa 100%)",
+                            "linear-gradient(135deg, #ECECF5 0%, #DCDCEB 45%, #F5F5FA 100%)",
                         }}
                       />
                     )}
                     <div className="lg:col-span-5 lg:self-center">
                       <div className="flex items-center gap-4">
-                        <Rotulo cor="petroleo">Em destaque</Rotulo>
                       </div>
-                      <h2 className="mt-5 font-display text-[clamp(1.5rem,3vw,2.25rem)] font-bold leading-[1.08] tracking-[-0.036em] text-tinta-900">
+                      <h2 className="font-display text-[clamp(1.5rem,3vw,2.25rem)] font-bold leading-[1.12] tracking-[-0.02em] text-tinta-900">
                         {destaque.titulo}
                       </h2>
                       <p className="mt-4 text-[1rem] leading-[1.66] text-tinta-900/65">
@@ -203,12 +202,12 @@ export default async function PaginaBlog({
                       {artigo.categoriaNome && (
                         <span
                           className="rotulo"
-                          style={{ color: artigo.categoriaCor ?? "#00304D" }}
+                          style={{ color: artigo.categoriaCor ?? "#0C0A41" }}
                         >
                           {artigo.categoriaNome}
                         </span>
                       )}
-                      <h2 className="mt-4 font-display text-[1.1875rem] font-semibold leading-[1.18] tracking-[-0.026em] text-tinta-900">
+                      <h2 className="mt-4 font-display text-[1.1875rem] font-semibold leading-[1.18] tracking-[-0.02em] text-tinta-900">
                         {artigo.titulo}
                       </h2>
                       <p className="mt-3 flex-1 text-[0.9375rem] leading-[1.62] text-tinta-900/62">
@@ -232,7 +231,7 @@ export default async function PaginaBlog({
                   {paginaAtual > 1 ? (
                     <Link
                       href={`/blog?pagina=${paginaAtual - 1}${categoria ? `&categoria=${categoria}` : ""}`}
-                      className="text-[0.875rem] font-semibold text-[#1D4FD8]"
+                      className="text-[0.875rem] font-semibold text-[#3F39BD]"
                     >
                       ← Anterior
                     </Link>
@@ -245,7 +244,7 @@ export default async function PaginaBlog({
                   {paginaAtual < totalPaginas ? (
                     <Link
                       href={`/blog?pagina=${paginaAtual + 1}${categoria ? `&categoria=${categoria}` : ""}`}
-                      className="text-[0.875rem] font-semibold text-[#1D4FD8]"
+                      className="text-[0.875rem] font-semibold text-[#3F39BD]"
                     >
                       Próxima →
                     </Link>

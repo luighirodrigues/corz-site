@@ -24,9 +24,8 @@ export default function Confianca() {
         <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
           <div className="lg:col-span-4">
             <Revelar>
-              <Rotulo cor="petroleo">Quem confia a operação à CORZ</Rotulo>
-              <h2 className="mt-5 font-display text-[clamp(1.75rem,3.4vw,2.75rem)] font-bold leading-[1.04] tracking-[-0.038em] text-tinta-900">
-                Operações que não podem depender da sorte.
+              <h2 className="font-display text-[clamp(1.75rem,3.4vw,2.75rem)] font-bold leading-[1.12] tracking-[-0.02em] text-tinta-900">
+                Operações que não podem parar.
               </h2>
             </Revelar>
             <Revelar atraso={100}>
@@ -40,7 +39,7 @@ export default function Confianca() {
               <Link
                 href="/solucoes"
                 data-cursor="acao"
-                className="group mt-7 inline-flex items-center gap-2.5 text-[0.9375rem] font-semibold text-[#1D4FD8]"
+                className="group mt-7 inline-flex items-center gap-2.5 text-[0.9375rem] font-semibold text-[#3F39BD]"
               >
                 Ver o que entregamos a elas
                 <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1">

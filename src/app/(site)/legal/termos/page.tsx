@@ -39,7 +39,7 @@ const SECOES = [
       [
         "Citar trechos do conteúdo editorial com atribuição clara e link para a página de origem.",
         "Compartilhar links para qualquer página pública deste site.",
-        "Usar os arquivos de marca disponibilizados na página de imprensa, respeitando as regras ali descritas.",
+        "Usar os arquivos de marca fornecidos pela CORZ mediante solicitação, respeitando as regras ali descritas.",
       ],
       "É vedado, sem autorização prévia por escrito:",
       [

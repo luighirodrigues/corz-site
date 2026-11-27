@@ -14,7 +14,8 @@ export type Rascunho = {
   resumo: string;
   conteudo: string;
   respostaCurta: string;
-  status: "RASCUNHO" | "AGENDADO" | "PUBLICADO" | "ARQUIVADO";
+  status: "RASCUNHO" | "EM_REVISAO" | "AGENDADO" | "PUBLICADO" | "ARQUIVADO";
+  materialId: string;
   agendadoPara: string;
   capaUrl: string;
   capaAlt: string;
@@ -37,6 +38,7 @@ const VAZIO: Rascunho = {
   conteudo: "",
   respostaCurta: "",
   status: "RASCUNHO",
+  materialId: "",
   agendadoPara: "",
   capaUrl: "",
   capaAlt: "",
@@ -53,6 +55,7 @@ const VAZIO: Rascunho = {
 
 const STATUS = [
   { valor: "RASCUNHO", rotulo: "Rascunho", ajuda: "Só a equipe enxerga" },
+  { valor: "EM_REVISAO", rotulo: "Em revisão", ajuda: "Aguardando revisão editorial" },
   { valor: "AGENDADO", rotulo: "Agendado", ajuda: "Publica sozinho na hora marcada" },
   { valor: "PUBLICADO", rotulo: "Publicado", ajuda: "No ar imediatamente" },
   { valor: "ARQUIVADO", rotulo: "Arquivado", ajuda: "Sai do ar, endereço preservado" },
@@ -72,10 +75,12 @@ export default function EditorArtigo({
   inicial,
   categorias,
   podePublicar,
+  materiais = [],
 }: {
   inicial?: Partial<Rascunho>;
   categorias: { id: string; nome: string }[];
   podePublicar: boolean;
+  materiais?: { id: string; titulo: string; status: string }[];
 }) {
   const router = useRouter();
   const [artigo, setArtigo] = useState<Rascunho>({ ...VAZIO, ...inicial });
@@ -148,7 +153,7 @@ export default function EditorArtigo({
   }
 
   const campo =
-    "mt-2 w-full rounded-[10px] border border-petroleo/18 bg-branco px-4 py-2.5 text-[0.9375rem] text-tinta-900 outline-none transition-colors duration-200 placeholder:text-tinta-900/28 focus:border-[#1D4FD8]";
+    "mt-2 w-full rounded-[10px] border border-petroleo/18 bg-branco px-4 py-2.5 text-[0.9375rem] text-tinta-900 outline-none transition-colors duration-200 placeholder:text-tinta-900/28 focus:border-[#3F39BD]";
 
   return (
     <div className="grid gap-8 lg:grid-cols-12">
@@ -161,7 +166,7 @@ export default function EditorArtigo({
           }}
           placeholder="Título do artigo"
           aria-label="Título do artigo"
-          className="w-full bg-transparent font-display text-[clamp(1.75rem,3.4vw,2.5rem)] font-bold leading-[1.06] tracking-[-0.038em] text-tinta-900 outline-none placeholder:text-tinta-900/22"
+          className="w-full bg-transparent font-display text-[clamp(1.75rem,3.4vw,2.5rem)] font-bold leading-[1.12] tracking-[-0.02em] text-tinta-900 outline-none placeholder:text-tinta-900/22"
         />
 
         <input
@@ -209,7 +214,7 @@ export default function EditorArtigo({
               {aba === chave && (
                 <span
                   aria-hidden
-                  className="absolute inset-x-4 -bottom-px h-[2px] bg-[#1D4FD8]"
+                  className="absolute inset-x-4 -bottom-px h-[2px] bg-[#3F39BD]"
                 />
               )}
             </button>
@@ -233,9 +238,26 @@ export default function EditorArtigo({
               <Contador atual={artigo.resumo.length} ideal={300} />
             </div>
 
+            <label className="block text-sm font-medium text-tinta-900">
+              Material vinculado
+              <select
+                value={artigo.materialId}
+                onChange={(e) => definir("materialId", e.target.value)}
+                className={campo}
+              >
+                <option value="">Nenhum</option>
+                {materiais.map((material) => (
+                  <option key={material.id} value={material.id}>
+                    {material.titulo}
+                    {material.status !== "PUBLICADO" ? " (fora do catálogo público)" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
             <EditorTexto
               valorInicial={artigo.conteudo}
               aoMudar={(html) => definir("conteudo", html)}
+              materialVinculado={Boolean(artigo.materialId)}
             />
           </div>
         )}
@@ -435,14 +457,14 @@ export default function EditorArtigo({
 
             <div className="mt-4 space-y-1.5">
               {STATUS.map((s) => {
-                const bloqueado = !podePublicar && s.valor !== "RASCUNHO";
+                const bloqueado = !podePublicar && s.valor !== "RASCUNHO" && s.valor !== "EM_REVISAO";
                 return (
                   <label
                     key={s.valor}
                     className={clsx(
                       "flex cursor-pointer items-start gap-3 rounded-[10px] border p-3 transition-colors",
                       artigo.status === s.valor
-                        ? "border-[#1D4FD8] bg-[#1D4FD8]/[0.05]"
+                        ? "border-[#3F39BD] bg-[#3F39BD]/[0.05]"
                         : "border-petroleo/12 hover:border-petroleo/30",
                       bloqueado && "cursor-not-allowed opacity-40"
                     )}
@@ -499,7 +521,7 @@ export default function EditorArtigo({
                 type="button"
                 onClick={() => salvar()}
                 disabled={salvando}
-                className="w-full rounded-[10px] bg-[#1D4FD8] px-5 py-3 text-[0.9375rem] font-semibold text-branco transition-colors hover:bg-[#153bab] disabled:opacity-50"
+                className="w-full rounded-[10px] bg-[#3F39BD] px-5 py-3 text-[0.9375rem] font-medium text-branco transition-colors hover:bg-[#322DA0] disabled:opacity-50"
               >
                 {salvando ? "Salvando…" : "Salvar"}
               </button>
@@ -508,7 +530,7 @@ export default function EditorArtigo({
                   type="button"
                   onClick={() => salvar("PUBLICADO")}
                   disabled={salvando}
-                  className="w-full rounded-[10px] border border-petroleo/22 px-5 py-3 text-[0.875rem] font-semibold text-tinta-900 transition-colors hover:border-tinta-900 disabled:opacity-50"
+                  className="w-full rounded-[10px] border border-petroleo/22 px-5 py-3 text-[0.875rem] font-medium text-tinta-900 transition-colors hover:border-tinta-900 disabled:opacity-50"
                 >
                   Publicar agora
                 </button>
@@ -518,7 +540,7 @@ export default function EditorArtigo({
                   href={`/blog/${artigo.slug}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="block w-full py-2 text-center text-[0.8125rem] text-tinta-900/55 transition-colors hover:text-[#1D4FD8]"
+                  className="block w-full py-2 text-center text-[0.8125rem] text-tinta-900/55 transition-colors hover:text-[#3F39BD]"
                 >
                   Abrir no site ↗
                 </a>
@@ -624,7 +646,7 @@ function CampoTags({
         }}
         onBlur={adicionar}
         placeholder="Escreva e pressione Enter"
-        className="mt-2 w-full rounded-[10px] border border-petroleo/18 bg-branco px-4 py-2.5 text-[0.9375rem] outline-none focus:border-[#1D4FD8]"
+        className="mt-2 w-full rounded-[10px] border border-petroleo/18 bg-branco px-4 py-2.5 text-[0.9375rem] outline-none focus:border-[#3F39BD]"
       />
     </div>
   );
@@ -644,7 +666,7 @@ function ConstrutorFaq({
         <button
           type="button"
           onClick={() => aoMudar([...itens, { pergunta: "", resposta: "" }])}
-          className="text-[0.8125rem] font-semibold text-[#1D4FD8]"
+          className="text-[0.8125rem] font-semibold text-[#3F39BD]"
         >
           + Adicionar
         </button>
@@ -684,7 +706,7 @@ function ConstrutorFaq({
                   aoMudar(copia);
                 }}
                 placeholder="Pergunta"
-                className="mt-2 w-full border-b border-petroleo/14 bg-transparent py-2 text-[0.9375rem] font-medium text-tinta-900 outline-none focus:border-[#1D4FD8]"
+                className="mt-2 w-full border-b border-petroleo/14 bg-transparent py-2 text-[0.9375rem] font-medium text-tinta-900 outline-none focus:border-[#3F39BD]"
               />
               <textarea
                 value={item.resposta}

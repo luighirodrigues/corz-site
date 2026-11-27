@@ -36,9 +36,21 @@ if (!(await existe(destino))) {
   process.exit(0);
 }
 
+/* O checklist é anexado pelo servidor e por isso não mora mais em
+   `public`. O arquivo precisa entrar no mesmo caminho relativo para o
+   `readFile(join(process.cwd(), ...))` encontrá-lo no contêiner. */
+const PDF_CHECKLIST = join("src", "conteudo", "anexos", "corz-checklist-ciberseguranca.pdf");
+if (!(await existe(join(raiz, PDF_CHECKLIST)))) {
+  console.error(
+    `\n  ✗ PDF privado ausente: ${PDF_CHECKLIST}.\n    O checklist não pode ser enviado por e-mail sem ele.\n`
+  );
+  process.exit(1);
+}
+
 const pares = [
   ["public", join(destino, "public")],
   [join(".next", "static"), join(destino, ".next", "static")],
+  [PDF_CHECKLIST, join(destino, PDF_CHECKLIST)],
 ];
 
 for (const [origem, alvo] of pares) {

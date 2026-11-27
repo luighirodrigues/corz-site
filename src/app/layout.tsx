@@ -1,18 +1,20 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import "./globals.css";
 import { classesDeFonte } from "@/lib/fontes";
 import { medicao } from "@/lib/medicao";
 import { site } from "@/conteudo/site";
-import { URL_BASE, INDEXAVEL, NOME_DO_SITE, IMAGEM_CARTAO } from "@/lib/seo";
+import { validarHost } from "@/lib/dominios";
+import { URL_BASE, NOME_DO_SITE, IMAGEM_CARTAO, abs } from "@/lib/seo";
 
 export const viewport: Viewport = {
-  themeColor: "#00131F",
+  themeColor: "#07062C",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
 };
 
-export const metadata: Metadata = {
+const metadadosBase: Metadata = {
   metadataBase: new URL(URL_BASE),
   title: {
     /* É este texto que vira o link azul no resultado de busca da home,
@@ -27,19 +29,19 @@ export const metadata: Metadata = {
   publisher: site.nomeCompleto,
   category: "technology",
   formatDetection: { telephone: true, address: true, email: true },
-  // Padrão do documento inteiro. Cada página pode reforçar, nunca afrouxar.
-  robots: INDEXAVEL
-    ? { index: true, follow: true }
-    : { index: false, follow: false, nocache: true },
-  // Sem `types` enquanto o blog estiver fora do ar: anunciar um feed
-  // que responde 404 é a forma mais rápida de entregar a área escondida.
-  alternates: { canonical: "/" },
+  /* Sem canonical aqui: cada página declara o próprio em `metadados()`.
+     Um canonical herdado do layout faria a página 404 (e qualquer rota
+     esquecida) apontar para a home. O feed do blog é anunciado em todas
+     as páginas, para leitores de RSS o encontrarem a partir de qualquer
+     endereço. */
+  alternates: {
+    types: { "application/rss+xml": [{ url: abs("/blog/rss.xml"), title: "Blog da CORZ" }] },
+  },
   icons: {
-    /* Sem SVG: a marca tem três peças de cor chapada, e o .ico
-       multitamanho (16 a 64) já sai nítido em qualquer tela. Um SVG
-       aqui seria só um PNG embrulhado. */
+    /* Isotipo branco sobre o azul-noite da marca, legível em aba clara
+       e escura. O .ico traz 16, 32 e 48 px. */
     icon: [
-      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
       { url: "/favicon-32.png", type: "image/png", sizes: "32x32" },
       { url: "/icone-192.png", type: "image/png", sizes: "192x192" },
       { url: "/icone-512.png", type: "image/png", sizes: "512x512" },
@@ -59,7 +61,8 @@ export const metadata: Metadata = {
         url: IMAGEM_CARTAO,
         width: 1200,
         height: 630,
-        alt: `${site.nomeCompleto} — ${site.assinatura}`,
+        alt: site.nomeCompleto,
+        type: "image/jpeg",
       },
     ],
   },
@@ -77,9 +80,30 @@ export const metadata: Metadata = {
     : {}),
 };
 
-export default function LayoutRaiz({
+export async function generateMetadata(): Promise<Metadata> {
+  const host = validarHost((await headers()).get("host"));
+  return {
+    ...metadadosBase,
+    robots: host?.indexavel
+      ? {
+          index: true,
+          follow: true,
+          googleBot: {
+            index: true,
+            follow: true,
+            "max-image-preview": "large",
+            "max-snippet": -1,
+            "max-video-preview": -1,
+          },
+        }
+      : { index: false, follow: false, nocache: true },
+  };
+}
+
+export default async function LayoutRaiz({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="pt-BR" className={classesDeFonte} suppressHydrationWarning>
       <head>
@@ -102,6 +126,7 @@ export default function LayoutRaiz({
           3 segundos, o interruptor é desligado e tudo reaparece.
         */}
         <script
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html:
               'try{var r=document.documentElement;r.dataset.anima="sim";' +

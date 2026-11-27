@@ -96,7 +96,7 @@ export default function Destaque({
   }, [children]);
 
   const tons = {
-    azul: "bg-[#1D4FD8] text-branco",
+    azul: "bg-[#3F39BD] text-branco",
     ciano: "bg-ciano text-tinta-950",
     negativo: "bg-negativo text-branco",
     positivo: "bg-positivo text-tinta-950",
@@ -106,7 +106,7 @@ export default function Destaque({
     <span
       ref={caixa}
       className={clsx(
-        "inline-block px-[0.28em] pt-[0.14em] pb-[0.06em] -mx-[0.04em]",
+        "inline-block px-[0.24em] pt-0 pb-[0.04em] leading-[1.06] -mx-[0.04em]",
         // Canto vivo: é assim que a caixa aparece no material da marca,
         // e arredondá-la enfraquecia o gesto mais reconhecível dela.
         "box-decoration-clone whitespace-nowrap",

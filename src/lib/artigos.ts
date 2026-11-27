@@ -91,7 +91,10 @@ const REGRAS: sanitizeHtml.IOptions = {
     iframe: ["src", "title", "allow", "allowfullscreen", "loading"],
     th: ["colspan", "rowspan", "scope"],
     td: ["colspan", "rowspan"],
-    "*": ["id"],
+    h2: ["id"],
+    h3: ["id"],
+    h4: ["id"],
+    hr: ["id"],
   },
   allowedSchemes: ["https", "mailto", "tel"],
   allowedSchemesByTag: { img: ["https", "data"] },
@@ -116,6 +119,10 @@ const REGRAS: sanitizeHtml.IOptions = {
             : {}),
         },
       };
+    },
+    hr: (nomeTag, atributos) => {
+      const attribs: sanitizeHtml.Attributes = atributos.id === "material-download" ? { id: "material-download" } : {};
+      return { tagName: nomeTag, attribs };
     },
     img: (nomeTag, atributos) => ({
       tagName: nomeTag,
@@ -295,6 +302,7 @@ export async function buscarPublicado(slug: string) {
         criadoEm: esquema.artigos.criadoEm,
         autorCargo: esquema.usuarios.cargo,
         autorBio: esquema.usuarios.bio,
+        materialId: esquema.artigos.materialId,
       })
       .from(esquema.artigos)
       .leftJoin(
@@ -315,7 +323,10 @@ export async function buscarPublicado(slug: string) {
 
   return comVitrine<Linha>(
     async () => (await consulta())[0] ?? null,
-    () => artigosDemo.find((a) => a.slug === slug) ?? null
+    () => {
+      const demo = artigosDemo.find((a) => a.slug === slug);
+      return demo ? { ...demo, materialId: null } : null;
+    }
   );
 }
 

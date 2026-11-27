@@ -1,10 +1,12 @@
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db, esquema } from "@/db";
-import { exigirSessao, podeAoMenos } from "@/lib/auth";
+import { exigirPermissao } from "@/lib/auth";
+import { temPermissao } from "@/lib/admin/permissoes";
 import EditorArtigo from "@/components/admin/EditorArtigo";
 import { formatarDataHora, paraCampoDataHora } from "@/lib/cliente";
 import BotaoArquivar from "@/components/admin/BotaoArquivar";
+import { listarOpcoesMateriais } from "@/lib/materiais";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Editar artigo" };
@@ -14,7 +16,7 @@ export default async function EditarArtigo({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const sessao = await exigirSessao();
+  const sessao = await exigirPermissao("blog:editar");
   const { id } = await params;
 
   const [artigo] = await db
@@ -25,11 +27,9 @@ export default async function EditarArtigo({
 
   if (!artigo) notFound();
 
-  const podeEditar =
-    podeAoMenos(sessao.papel, "EDITOR") || artigo.autorId === sessao.usuarioId;
-  if (!podeEditar) notFound();
+  const podePublicar = temPermissao(sessao.cargo, "blog:publicar");
 
-  const [categorias, tags] = await Promise.all([
+  const [categorias, tags, materiais] = await Promise.all([
     db
       .select({ id: esquema.categorias.id, nome: esquema.categorias.nome })
       .from(esquema.categorias)
@@ -39,6 +39,7 @@ export default async function EditarArtigo({
       .from(esquema.artigosTags)
       .innerJoin(esquema.tags, eq(esquema.artigosTags.tagId, esquema.tags.id))
       .where(eq(esquema.artigosTags.artigoId, id)),
+    listarOpcoesMateriais(),
   ]);
 
   return (
@@ -51,14 +52,15 @@ export default async function EditarArtigo({
             {formatarDataHora(artigo.atualizadoEm)}
           </p>
         </div>
-        {podeAoMenos(sessao.papel, "EDITOR") && artigo.status !== "ARQUIVADO" && (
+        {podePublicar && artigo.status !== "ARQUIVADO" && (
           <BotaoArquivar id={artigo.id} />
         )}
       </header>
 
       <EditorArtigo
         categorias={categorias}
-        podePublicar={podeAoMenos(sessao.papel, "EDITOR")}
+        materiais={materiais}
+        podePublicar={podePublicar}
         inicial={{
           id: artigo.id,
           titulo: artigo.titulo,
@@ -68,6 +70,7 @@ export default async function EditarArtigo({
           conteudo: artigo.conteudo,
           respostaCurta: artigo.respostaCurta ?? "",
           status: artigo.status,
+          materialId: artigo.materialId ?? "",
           agendadoPara: paraCampoDataHora(artigo.agendadoPara),
           capaUrl: artigo.capaUrl ?? "",
           capaAlt: artigo.capaAlt ?? "",

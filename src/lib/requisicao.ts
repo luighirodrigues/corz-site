@@ -1,18 +1,81 @@
 import { headers } from "next/headers";
 
+export function proxiesConfiaveis(env: Record<string, string | undefined> = process.env) {
+  const bruto = env.CORZ_PROXIES_CONFIAVEIS?.trim();
+  if (!bruto) return 1;
+  if (!/^\d+$/.test(bruto)) return 1;
+  return Math.min(Number(bruto), 10);
+}
+
 /**
- * IP do cliente.
- *
- * Confiamos apenas no primeiro salto de x-forwarded-for e somente porque
- * a aplicação roda atrás de um proxy conhecido. Se o site for exposto
- * diretamente, o cabeçalho é forjável — nesse caso use a variável do
- * provedor (ex.: x-real-ip da própria borda) e nada mais.
+ * Extrai o IP do cliente descontando o número configurado de proxies
+ * confiáveis a partir da direita de `X-Forwarded-For`, impedindo que um
+ * cliente forje o primeiro salto quando o proxy apenas acrescenta valores.
  */
+export function extrairIpDoCliente(
+  cabecalhos: Pick<Headers, "get">,
+  env: Record<string, string | undefined> = process.env
+) {
+  const proxies = proxiesConfiaveis(env);
+  if (proxies > 0) {
+    const encaminhado = cabecalhos.get("x-forwarded-for");
+    if (encaminhado) {
+      const saltos = encaminhado
+        .split(",")
+        .map((parte) => parte.trim())
+        .filter(Boolean);
+      if (saltos.length > 0) {
+        const indice = Math.max(0, saltos.length - proxies);
+        return saltos[indice]!.slice(0, 64);
+      }
+    }
+  }
+  return (cabecalhos.get("x-real-ip")?.trim() || "desconhecido").slice(0, 64);
+}
+
 export async function ipDoCliente() {
-  const h = await headers();
-  const encaminhado = h.get("x-forwarded-for");
-  if (encaminhado) return encaminhado.split(",")[0]!.trim().slice(0, 64);
-  return (h.get("x-real-ip") ?? "desconhecido").slice(0, 64);
+  return extrairIpDoCliente(await headers());
+}
+
+export class ErroCorpoGrande extends Error {}
+
+/**
+ * Lê um corpo JSON com teto de bytes estrito (padrão 64 KB), protegendo
+ * rotas públicas contra payloads inflados mesmo quando `proxyClientMaxBodySize`
+ * no Next é alto por causa de uploads administrativos.
+ */
+export async function lerJsonLimitado(req: Request, limiteBytes = 64 * 1024): Promise<unknown> {
+  const tamanhoDeclarado = Number(req.headers.get("content-length"));
+  if (Number.isFinite(tamanhoDeclarado) && tamanhoDeclarado > limiteBytes) {
+    throw new ErroCorpoGrande("Requisição muito grande.");
+  }
+  if (!req.body) {
+    const texto = await req.text();
+    if (Buffer.byteLength(texto, "utf8") > limiteBytes) {
+      throw new ErroCorpoGrande("Requisição muito grande.");
+    }
+    return JSON.parse(texto);
+  }
+
+  const leitor = req.body.getReader();
+  const partes: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await leitor.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > limiteBytes) {
+        await leitor.cancel().catch(() => {});
+        throw new ErroCorpoGrande("Requisição muito grande.");
+      }
+      partes.push(value);
+    }
+  } finally {
+    leitor.releaseLock();
+  }
+  const texto = Buffer.concat(partes.map((p) => Buffer.from(p.buffer, p.byteOffset, p.byteLength))).toString("utf8");
+  return JSON.parse(texto);
 }
 
 export async function agenteDoCliente() {

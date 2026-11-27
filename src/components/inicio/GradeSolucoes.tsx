@@ -21,21 +21,19 @@ export default function GradeSolucoes() {
       <Envelope>
         <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <Revelar className="max-w-[36rem]">
-            <Rotulo cor="petroleo">O que a CORZ pratica</Rotulo>
-            <h2 className="mt-5 font-display text-[clamp(1.875rem,4vw,3.25rem)] font-bold leading-[1] tracking-[-0.04em] text-tinta-900">
+            <h2 className="font-display text-[clamp(1.875rem,4vw,3.25rem)] font-bold leading-[1.12] tracking-[-0.02em] text-tinta-900">
               Uma operação inteira, cuidada ponta a ponta.
             </h2>
             <p className="mt-5 max-w-[46ch] text-[1rem] leading-[1.68] text-tinta-900/62">
-              Quatro frentes que se sustentam entre si: a rede que conecta, o
-              ambiente que processa, as pessoas que produzem e a segurança que
-              protege as três. É por isso que respondemos pelo conjunto.
+              Quatro frentes que unificam soluções para TI em ambientes
+              corporativos: redes, ambientes, segurança e armazenamento.
             </p>
           </Revelar>
           <Revelar atraso={100}>
             <Link
               href="/solucoes"
               data-cursor="acao"
-              className="group inline-flex items-center gap-2.5 text-[0.9375rem] font-semibold text-[#1D4FD8]"
+              className="group inline-flex items-center gap-2.5 text-[0.9375rem] font-semibold text-[#3F39BD]"
             >
               Ver todas as soluções
               <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1">
@@ -70,7 +68,7 @@ export default function GradeSolucoes() {
                   <Icone nome={solucao.icone} className="h-9 w-9" />
                 </span>
 
-                <h3 className="relative mt-6 font-display text-[clamp(1.25rem,2.2vw,1.625rem)] font-bold leading-[1.12] tracking-[-0.03em] text-tinta-900">
+                <h3 className="relative mt-6 font-display text-[clamp(1.25rem,2.2vw,1.625rem)] font-bold leading-[1.12] tracking-[-0.02em] text-tinta-900">
                   {solucao.nome}
                 </h3>
 
@@ -82,7 +80,7 @@ export default function GradeSolucoes() {
                   {solucao.chamada}
                 </p>
 
-                <span className="relative mt-7 inline-flex items-center gap-2.5 text-[0.875rem] font-semibold text-[#1D4FD8]">
+                <span className="relative mt-7 inline-flex items-center gap-2.5 text-[0.875rem] font-semibold text-[#3F39BD]">
                   Ver como funciona
                   <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1">
                     <path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square" />

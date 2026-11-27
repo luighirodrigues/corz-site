@@ -17,6 +17,9 @@ import {
 } from "@/lib/seo";
 import { site } from "@/conteudo/site";
 import { rotaOculta } from "@/lib/visibilidade";
+import MaterialDownload from "@/components/blocos/MaterialDownload";
+import { buscarMaterialPublicado } from "@/lib/materiais";
+import { dividirConteudoMaterial } from "@/lib/marcador-material";
 
 export const revalidate = 300;
 
@@ -56,8 +59,12 @@ export default async function PaginaArtigo({
   if (!artigo) notFound();
 
   const publicado = artigo.publicadoEm ?? artigo.agendadoPara;
-  const outros = await relacionados(artigo.id, artigo.categoriaSlug);
+  const [outros, material] = await Promise.all([
+    relacionados(artigo.id, artigo.categoriaSlug),
+    artigo.materialId ? buscarMaterialPublicado(artigo.materialId) : null,
+  ]);
   const faq = (artigo.faq ?? []) as { pergunta: string; resposta: string }[];
+  const [antes, depois] = dividirConteudoMaterial(artigo.conteudo, Boolean(material));
 
   return (
     <>
@@ -97,13 +104,13 @@ export default async function PaginaArtigo({
       />
 
       <article>
-        <header className="sup-escura relative overflow-hidden bg-tinta-950 text-branco">
+        <header className="sup-escura gradiente-1 granulado relative overflow-hidden  text-branco">
           <div aria-hidden className="absolute inset-0">
                         <div
               className="absolute right-[-14%] top-[-28%] h-[38rem] w-[38rem] rounded-full opacity-30"
               style={{
                 background:
-                  "radial-gradient(circle, #2C3191 0%, transparent 68%)",
+                  "radial-gradient(circle, #0C0A41 0%, transparent 68%)",
               }}
             />
           </div>
@@ -131,10 +138,7 @@ export default async function PaginaArtigo({
             </nav>
 
             <div className="max-w-[52rem]">
-              {artigo.categoriaNome && (
-                <Rotulo cor="ciano">{artigo.categoriaNome}</Rotulo>
-              )}
-              <h1 className="mt-6 font-display text-[clamp(2rem,4.8vw,3.5rem)] font-bold leading-[1.02] tracking-[-0.042em]">
+              <h1 className="font-display text-[clamp(2rem,4.8vw,3.5rem)] font-bold leading-[1.12] tracking-[-0.02em]">
                 {artigo.titulo}
               </h1>
               {artigo.subtitulo && (
@@ -177,7 +181,7 @@ export default async function PaginaArtigo({
               <div className="lg:col-span-8">
                 {artigo.respostaCurta && (
                   <Revelar>
-                    <div className="mb-10 rounded-[var(--radius-bloco)] border-l-[3px] border-[#1D4FD8] bg-papel-050 p-7">
+                    <div className="mb-10 rounded-[var(--radius-bloco)] border-l-[3px] border-[#3F39BD] bg-papel-050 p-7">
                       <p className="text-[1.0625rem] leading-[1.66] text-tinta-900/85">
                         {artigo.respostaCurta}
                       </p>
@@ -188,8 +192,19 @@ export default async function PaginaArtigo({
                 {/* O HTML já foi sanitizado no servidor antes de ser gravado. */}
                 <div
                   className="prosa"
-                  dangerouslySetInnerHTML={{ __html: artigo.conteudo }}
+                  dangerouslySetInnerHTML={{ __html: antes }}
                 />
+                {material && (
+                  <div className="max-w-[68ch]">
+                    <MaterialDownload material={material} variante="bloco" />
+                  </div>
+                )}
+                {depois && (
+                  <div
+                    className="prosa"
+                    dangerouslySetInnerHTML={{ __html: depois }}
+                  />
+                )}
 
                 {faq.length > 0 && (
                   <section className="mt-16 border-t border-petroleo/14 pt-10">
@@ -200,7 +215,7 @@ export default async function PaginaArtigo({
                           key={item.pergunta}
                           className="border-b border-petroleo/14 py-6"
                         >
-                          <dt className="font-display text-[1.0625rem] font-semibold leading-snug tracking-[-0.022em] text-tinta-900">
+                          <dt className="font-display text-[1.0625rem] font-semibold leading-snug tracking-[-0.02em] text-tinta-900">
                             {item.pergunta}
                           </dt>
                           <dd className="mt-3 max-w-[68ch] text-[0.9375rem] leading-[1.72] text-tinta-900/72">
@@ -215,9 +230,11 @@ export default async function PaginaArtigo({
 
               <aside className="lg:col-span-4">
                 <div className="lg:sticky lg:top-[calc(var(--altura-cabecalho)+2rem)] space-y-8">
+                  {material && (
+                    <MaterialDownload material={material} variante="lateral" />
+                  )}
                   <div className="rounded-[10px] border border-petroleo/14 p-6">
-                    <Rotulo cor="petroleo">Escrito por</Rotulo>
-                    <p className="mt-4 font-display text-[1.0625rem] font-semibold tracking-[-0.024em] text-tinta-900">
+                    <p className="font-display text-[1.0625rem] font-semibold tracking-[-0.02em] text-tinta-900">
                       {artigo.autorNome ?? "Equipe CORZ"}
                     </p>
                     {artigo.autorCargo && (
@@ -241,7 +258,7 @@ export default async function PaginaArtigo({
                     <Link
                       href="/contato"
                       data-cursor="acao"
-                      className="mt-5 inline-block rounded-[10px] bg-branco px-5 py-3 text-[0.875rem] font-semibold text-tinta-950 transition-colors hover:bg-ciano"
+                      className="mt-5 inline-block rounded-[10px] bg-branco px-5 py-3 text-[0.875rem] font-normal text-tinta-950 transition-colors hover:bg-ciano tracking-[0.03em]"
                     >
                       Solicitar diagnóstico
                     </Link>
@@ -264,7 +281,7 @@ export default async function PaginaArtigo({
                       data-cursor="acao"
                       className="group flex h-full flex-col rounded-[var(--radius-bloco)] border border-petroleo/12 bg-papel-000 p-6 transition-all duration-400 ease-[var(--ease-corz)] hover:-translate-y-1 hover:border-petroleo/25"
                     >
-                      <h2 className="font-display text-[1.0625rem] font-semibold leading-snug tracking-[-0.024em] text-tinta-900">
+                      <h2 className="font-display text-[1.0625rem] font-semibold leading-snug tracking-[-0.02em] text-tinta-900">
                         {o.titulo}
                       </h2>
                       <p className="mt-2 flex-1 text-[0.875rem] leading-relaxed text-tinta-900/60">

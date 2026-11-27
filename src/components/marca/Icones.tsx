@@ -73,7 +73,7 @@ export function IconeCloud(p: Props) {
 }
 
 /**
- * Modern Workplace: a estação de quem trabalha, com o dispositivo
+ * TI e Produtividade: a estação de quem trabalha, com o dispositivo
  * móvel ao lado e a pessoa no centro. É o único dos quatro que tem
  * gente, e isso é proposital.
  */
@@ -120,7 +120,7 @@ export function tintaSobre(cor: string) {
     0.2126 * linear(canal(0)) +
     0.7152 * linear(canal(2)) +
     0.0722 * linear(canal(4));
-  return luz > 0.55 ? "#00131f" : "#ffffff";
+  return luz > 0.55 ? "#07062C" : "#ffffff";
 }
 
 const MAPA = {

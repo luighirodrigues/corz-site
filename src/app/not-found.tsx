@@ -22,15 +22,15 @@ import Link from "next/link";
  * quadrado vazio no topo justamente nesta tela.
  */
 
-const FUNDO = "#00131f";
-const CIANO = "#00ade7";
+const FUNDO = "#07062C";
+const CIANO = "#6993E3";
 const FONTE =
-  '"Bricolage Grotesque", "Manrope", system-ui, -apple-system, sans-serif';
+  'var(--fonte-corpo), "Outfit", system-ui, -apple-system, sans-serif';
 
 const ATALHOS = [
   { rotulo: "Conectividade e Redes", href: "/solucoes/conectividade-redes" },
   { rotulo: "Cloud e Datacenter", href: "/solucoes/cloud-datacenter" },
-  { rotulo: "Modern Workplace", href: "/solucoes/modern-workplace" },
+  { rotulo: "TI e Produtividade", href: "/solucoes/ti-produtividade" },
   { rotulo: "Cibersegurança", href: "/solucoes/ciberseguranca" },
 ];
 

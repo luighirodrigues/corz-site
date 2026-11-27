@@ -176,20 +176,12 @@ primeira versão. O que mudou:
   páginas de solução, com formulário e WhatsApp.
 - `conteudo/artigos-demo.ts` — seis artigos completos que fazem o blog
   funcionar sem banco de dados.
-- `conteudo/lideranca.ts` — as cinco pessoas da liderança.
-- `conteudo/podcast.ts` — episódios com campo para o vídeo do YouTube.
+- `conteudo/podcast.ts` — episódios com campo para o vídeo do YouTube. A área está fora do ar (`lib/visibilidade.ts`).
 
 ### Pendências para o cliente
 
-1. **Confirmar os nomes em `conteudo/lideranca.ts`.** Vieram de registro
-   público de CNPJ e de perfil profissional, sem validação da empresa. O
-   gerente operacional está como marcador.
-2. **Foto da equipe** (`conteudo/lideranca.ts`, campo `fotoDoTime`).
-   Enquanto for nula, a página mostra um espaço reservado desenhado.
-3. **Vídeos do podcast** (`conteudo/podcast.ts`, campo `youtube` de cada
-   episódio) e o endereço do canal, em `canal`.
-4. **Retratos da liderança**, opcionais. Sem eles o cartão mostra o
-   monograma da pessoa em cor da marca.
+1. **Vídeos do podcast** (`conteudo/podcast.ts`, campo `youtube` de cada
+   episódio) e o endereço do canal, em `canal`, se a área voltar ao ar.
 
 ---
 

@@ -23,10 +23,10 @@ import { useEffect } from "react";
  * tela funcione quando nada mais funcionou.
  */
 
-const FUNDO = "#00131f";
-const CIANO = "#00ade7";
+const FUNDO = "#07062C";
+const CIANO = "#6993E3";
 const FONTE =
-  '"Bricolage Grotesque", "Manrope", system-ui, -apple-system, sans-serif';
+  'var(--fonte-corpo), "Outfit", system-ui, -apple-system, sans-serif';
 
 export default function Erro({
   error,

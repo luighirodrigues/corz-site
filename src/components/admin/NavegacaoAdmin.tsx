@@ -2,102 +2,102 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
 import { clsx } from "clsx";
-import { Simbolo } from "@/components/marca/Logo";
+import Logo from "@/components/marca/Logo";
+import { CARGO_NOMES, temPermissao, type Cargo, type Permissao } from "@/lib/admin/permissoes";
 import { csrf } from "@/lib/cliente";
-import type { Sessao } from "@/lib/auth";
 
-const ITENS = [
-  { href: "/admin", rotulo: "Visão geral", exato: true },
-  { href: "/admin/artigos", rotulo: "Artigos" },
-  { href: "/admin/leads", rotulo: "Solicitações" },
-  { href: "/admin/seguranca", rotulo: "Segurança" },
-  { href: "/admin/usuarios", rotulo: "Usuários", minimo: "ADMIN" as const },
+const ITENS: { href: string; rotulo: string; permissao?: Permissao }[] = [
+  { href: "/admin", rotulo: "Início" },
+  { href: "/admin/chamados", rotulo: "Chamados", permissao: "chamados:ver" },
+  { href: "/admin/leads", rotulo: "Leads", permissao: "leads:ver" },
+  { href: "/admin/curriculos", rotulo: "Currículos", permissao: "curriculos:ver" },
+  { href: "/admin/artigos", rotulo: "Blog", permissao: "blog:editar" },
+  { href: "/admin/materiais", rotulo: "Materiais", permissao: "materiais:gerenciar" },
+  { href: "/admin/bio", rotulo: "Link da bio", permissao: "bio:editar" },
+  { href: "/admin/cartoes", rotulo: "Cartões digitais", permissao: "cartoes:gerenciar" },
+  { href: "/admin/usuarios", rotulo: "Usuários", permissao: "usuarios:gerenciar" },
+  { href: "/admin/cargos", rotulo: "Cargos e permissões", permissao: "usuarios:gerenciar" },
+  { href: "/admin/integracoes", rotulo: "Integrações", permissao: "integracoes:gerenciar" },
+  { href: "/admin/seguranca", rotulo: "Segurança e auditoria", permissao: "seguranca:gerenciar" },
 ];
 
-const HIERARQUIA = { AUTOR: 1, EDITOR: 2, ADMIN: 3 };
-
-export default function NavegacaoAdmin({ sessao }: { sessao: Sessao }) {
+export default function NavegacaoAdmin({ nome, cargo }: { nome: string; cargo: Cargo }) {
   const caminho = usePathname();
   const router = useRouter();
+  const [aberto, alterarAberto] = useState(false);
+  const [saindo, alterarSaindo] = useState(false);
+  const [erro, alterarErro] = useState("");
 
   async function sair() {
-    await fetch("/api/admin/sessao", {
-      method: "DELETE",
-      headers: { "x-corz-csrf": csrf() },
-    });
-    router.replace("/admin/login");
-    router.refresh();
+    alterarSaindo(true);
+    alterarErro("");
+    try {
+      const resposta = await fetch("/api/admin/sessao", {
+        method: "DELETE",
+        headers: { "x-corz-csrf": csrf() },
+      });
+      if (!resposta.ok && resposta.status !== 401) throw new Error();
+      router.replace("/admin/login");
+      router.refresh();
+    } catch {
+      alterarErro("Não foi possível encerrar a sessão.");
+      alterarSaindo(false);
+    }
   }
 
-  const visiveis = ITENS.filter(
-    (item) => !item.minimo || HIERARQUIA[sessao.papel] >= HIERARQUIA[item.minimo]
-  );
-
   return (
-    <header className="sticky top-0 z-50 border-b border-petroleo/14 bg-tinta-950 text-branco">
-      <div className="mx-auto flex h-16 w-full max-w-[80rem] items-center gap-6 px-5 sm:px-8">
-        <Link href="/admin" className="flex shrink-0 items-center gap-2.5">
-          <Simbolo variante="cor" className="h-6 w-auto" />
-          <span className="font-wide text-[0.8125rem] font-bold tracking-[0.2em]">
-            CORZ
-          </span>
-          <span className="rotulo ml-1 hidden text-branco/35 sm:inline">
-            Painel
-          </span>
+    <aside className="bg-[#07062c] px-4 py-4 text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-62 lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:py-6">
+      <div className="flex items-center justify-between gap-4 px-2">
+        <Link href="/admin" className="flex items-center gap-3" aria-label="Início do painel CORZ">
+          <Logo variante="branco" className="h-6 w-auto" />
+          <span className="border-l border-white/20 pl-3 text-sm text-[#b6b8d9]">Painel</span>
         </Link>
-
-        <nav aria-label="Painel" className="flex flex-1 items-center gap-1 overflow-x-auto">
-          {visiveis.map((item) => {
-            const ativo = item.exato
-              ? caminho === item.href
-              : caminho.startsWith(item.href);
+        <button
+          type="button"
+          aria-expanded={aberto}
+          aria-controls="menu-admin"
+          className="rounded-md border border-white/20 px-3 py-1.5 text-sm lg:hidden"
+          onClick={() => alterarAberto(!aberto)}
+        >
+          Menu
+        </button>
+      </div>
+      <div id="menu-admin" className={clsx("flex-1 flex-col pt-5 lg:flex", aberto ? "flex" : "hidden")}>
+        <nav aria-label="Painel" className="grid gap-1">
+          {ITENS.filter(({ permissao }) => !permissao || temPermissao(cargo, permissao)).map(({ href, rotulo }) => {
+            const ativo = caminho === href || (href !== "/admin" && caminho.startsWith(`${href}/`));
             return (
               <Link
-                key={item.href}
-                href={item.href}
+                key={href}
+                href={href}
+                onClick={() => alterarAberto(false)}
+                aria-current={ativo ? "page" : undefined}
                 className={clsx(
-                  "relative whitespace-nowrap px-3 py-2 text-[0.875rem] font-medium transition-colors duration-200",
-                  ativo ? "text-branco" : "text-branco/50 hover:text-branco"
+                  "rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
+                  ativo ? "bg-[#3f39bd] text-white" : "text-[#cfceed] hover:bg-white/10 hover:text-white",
                 )}
               >
-                {item.rotulo}
-                {ativo && (
-                  <span
-                    aria-hidden
-                    className="absolute inset-x-3 -bottom-[13px] h-px bg-ciano"
-                  />
-                )}
+                {rotulo}
               </Link>
             );
           })}
         </nav>
-
-        <div className="flex shrink-0 items-center gap-4">
-          <Link
-            href="/"
-            target="_blank"
-            className="hidden text-[0.8125rem] text-branco/45 transition-colors hover:text-ciano sm:inline"
-          >
-            Ver o site ↗
-          </Link>
-          <div className="hidden text-right sm:block">
-            <p className="text-[0.8125rem] font-medium leading-tight">
-              {sessao.nome}
-            </p>
-            <p className="font-mono text-[0.625rem] tracking-[0.08em] text-branco/35">
-              {sessao.papel}
-            </p>
-          </div>
+        <div className="mt-6 border-t border-white/15 px-2 pt-4 lg:mt-auto">
+          <p className="break-words text-sm font-semibold">{nome}</p>
+          <p className="text-xs text-[#b6b8d9]">{CARGO_NOMES[cargo]}</p>
           <button
             type="button"
+            disabled={saindo}
             onClick={sair}
-            className="rounded-[10px] border border-branco/18 px-3.5 py-2 text-[0.8125rem] font-medium text-branco/70 transition-colors hover:border-negativo hover:text-negativo"
+            className="mt-3 rounded-md border border-white/20 px-3 py-1.5 text-sm hover:bg-white/10 disabled:opacity-60"
           >
             Sair
           </button>
+          {erro && <p role="alert" className="mt-2 text-sm">{erro}</p>}
         </div>
       </div>
-    </header>
+    </aside>
   );
 }

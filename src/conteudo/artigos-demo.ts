@@ -29,7 +29,7 @@ export const categoriasDemo: CategoriaDemo[] = [
     slug: "continuidade",
     nome: "Continuidade",
     descricao: "Disponibilidade, contingência e custo de parada.",
-    cor: "#00ADE7",
+    cor: "#6993E3",
     ordem: 1,
   },
   {
@@ -37,7 +37,7 @@ export const categoriasDemo: CategoriaDemo[] = [
     slug: "ciberseguranca",
     nome: "Cibersegurança",
     descricao: "Proteção de borda, acessos, backup e resposta a incidente.",
-    cor: "#E20D50",
+    cor: "#B44A5C",
     ordem: 2,
   },
   {
@@ -53,7 +53,7 @@ export const categoriasDemo: CategoriaDemo[] = [
     slug: "gestao",
     nome: "Gestão de TI",
     descricao: "Governança, indicadores e decisão de infraestrutura.",
-    cor: "#89E20D",
+    cor: "#6993E3",
     ordem: 4,
   },
 ];
@@ -90,6 +90,16 @@ export type ArtigoDemo = {
 };
 
 /** Reduz repetição: só o que muda entra em cada artigo. */
+/** Capas dos artigos de exemplo: fotos do banco CORZ com o tratamento do guia. */
+const CAPAS: Record<string, [string, string]> = {
+  "quanto-custa-uma-hora-de-operacao-parada": ["/fotos/reuniao-diretoria.webp", "Diretoria analisando relatório em reunião"],
+  "a-matriz-esta-protegida-e-as-outras-unidades": ["/fotos/teclado-seguranca.webp", "Mãos em teclado de notebook"],
+  "por-que-a-fatura-de-telecom-quase-nunca-bate": ["/fotos/dupla-analise.webp", "Duas pessoas conferindo dados no computador"],
+  "o-link-esta-perfeito-e-mesmo-assim-tudo-esta-lento": ["/fotos/corredor-racks.webp", "Corredor de racks em datacenter"],
+  "quatro-indicadores-que-a-diretoria-deveria-cobrar-da-ti": ["/fotos/escritorio-operacao.webp", "Escritório com monitores de acompanhamento"],
+  "abrir-uma-unidade-nova-sem-improviso-no-dia-da-inauguracao": ["/fotos/tecnico-rack.webp", "Técnico trabalhando em rack de rede"],
+};
+
 function artigo(
   base: Pick<
     ArtigoDemo,
@@ -111,14 +121,15 @@ function artigo(
   }
 ): ArtigoDemo {
   const quando = new Date(base.data);
+  const capa = CAPAS[base.slug];
   return {
     id: base.id,
     slug: base.slug,
     titulo: base.titulo,
     subtitulo: base.subtitulo,
     resumo: base.resumo,
-    capaUrl: null,
-    capaAlt: null,
+    capaUrl: capa?.[0] ?? null,
+    capaAlt: capa?.[1] ?? null,
     tempoLeitura: base.tempoLeitura,
     destaque: base.destaque ?? false,
     publicadoEm: quando,
@@ -173,6 +184,7 @@ export const artigosDemo: ArtigoDemo[] = [
 <p>Comece pelo mais simples. Pegue o faturamento mensal e divida pelo número real de horas de operação no mês. Uma empresa que fatura R$ 4 milhões e opera 26 dias por mês, 12 horas por dia, tem 312 horas úteis. Cada hora vale, em média, cerca de R$ 12.800.</p>
 <p>Quatro horas paradas em um mês, algo absolutamente banal em operação sem monitoramento, custam mais de R$ 51 mil. No ano, passa de R$ 600 mil.</p>
 <blockquote>O contrato de infraestrutura raramente é o item caro do orçamento. O item caro é o que acontece quando ele não existe.</blockquote>
+<!-- material -->
 <h2>O que a conta simples não mostra</h2>
 <ul>
 <li>A folha continua correndo com a equipe sem conseguir trabalhar.</li>

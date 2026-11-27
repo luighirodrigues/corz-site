@@ -36,7 +36,7 @@ const FAQ = grupos.find((g) => g.slug === "suporte-e-sla")!.itens;
 const TIPOS = [
   {
     nome: "Operação parada",
-    cor: "#E20D50",
+    cor: "#B44A5C",
     definicao:
       "A unidade não opera. Sistema fora do ar, faturamento interrompido, equipe sem conseguir trabalhar.",
     acao: "Time técnico acionado na mesma hora, com a operadora ou o fornecedor chamado em paralelo.",
@@ -44,7 +44,7 @@ const TIPOS = [
   },
   {
     nome: "Operação degradada",
-    cor: "#EBAD28",
+    cor: "#E3A21A",
     definicao:
       "A operação continua, mas com lentidão, instabilidade ou alguma função indisponível.",
     acao: "Diagnóstico começa imediatamente, com o histórico da sua unidade já na tela de quem atende.",
@@ -52,7 +52,7 @@ const TIPOS = [
   },
   {
     nome: "Solicitação planejada",
-    cor: "#00ADE7",
+    cor: "#6993E3",
     definicao:
       "Mudança agendada, dúvida técnica, liberação de acesso ou pedido de relatório.",
     acao: "Entra na agenda com data combinada, sem atropelar nada que já esteja em andamento.",
@@ -96,7 +96,7 @@ export default function PaginaSuporte() {
               className="group flex items-center justify-between gap-4 rounded-[10px] bg-branco px-6 py-5 text-tinta-950 transition-colors duration-300 hover:bg-ciano"
             >
               <span>
-                <span className="block font-display text-[1.0625rem] font-semibold tracking-[-0.025em]">
+                <span className="block font-display text-[1.0625rem] font-semibold tracking-[-0.02em]">
                   Abrir chamado
                 </span>
                 <span className="mt-0.5 block text-[0.8125rem] text-tinta-950/60">
@@ -115,7 +115,7 @@ export default function PaginaSuporte() {
               className="flex items-center justify-between gap-4 rounded-[10px] border border-branco/22 px-6 py-5 transition-colors duration-300 hover:border-positivo"
             >
               <span>
-                <span className="block font-display text-[1.0625rem] font-semibold tracking-[-0.025em]">
+                <span className="block font-display text-[1.0625rem] font-semibold tracking-[-0.02em]">
                   WhatsApp de suporte
                 </span>
                 <span className="mt-0.5 block text-[0.8125rem] text-branco/50">
@@ -133,7 +133,7 @@ export default function PaginaSuporte() {
       <section className="border-t border-petroleo/12 bg-papel-000 py-20 sm:py-24">
         <Envelope>
           <Revelar>
-            <h2 className="max-w-[26ch] font-display text-[clamp(1.625rem,3.2vw,2.5rem)] font-bold leading-[1.06] tracking-[-0.036em] text-tinta-900">
+            <h2 className="max-w-[26ch] font-display text-[clamp(1.625rem,3.2vw,2.5rem)] font-bold leading-[1.12] tracking-[-0.02em] text-tinta-900">
               Aqui todo cliente tem prioridade.
             </h2>
             <p className="mt-6 max-w-[58ch] text-[1.0625rem] leading-[1.66] text-tinta-900/68">
@@ -156,7 +156,7 @@ export default function PaginaSuporte() {
                   className="absolute inset-x-0 top-0 h-1"
                   style={{ background: tipo.cor }}
                 />
-                <h3 className="font-display text-[1.25rem] font-bold tracking-[-0.028em] text-tinta-900">
+                <h3 className="font-display text-[1.25rem] font-bold tracking-[-0.02em] text-tinta-900">
                   {tipo.nome}
                 </h3>
                 <p className="mt-3 text-[0.9375rem] leading-[1.62] text-tinta-900/65">
@@ -187,7 +187,7 @@ export default function PaginaSuporte() {
               <Link
                 href="/contato"
                 data-cursor="acao"
-                className="shrink-0 rounded-[10px] bg-[#1D4FD8] px-6 py-3.5 text-[0.9375rem] font-semibold text-branco transition-colors hover:bg-[#153bab]"
+                className="shrink-0 rounded-[10px] bg-[#3F39BD] px-6 py-3.5 text-[0.9375rem] font-normal text-branco transition-colors hover:bg-[#322DA0] tracking-[0.03em]"
               >
                 Fale com a CORZ
               </Link>
@@ -211,7 +211,7 @@ export default function PaginaSuporte() {
             <Link
               href="/suporte/faq"
               data-cursor="acao"
-              className="group inline-flex shrink-0 items-center gap-2.5 text-[0.9375rem] font-semibold text-[#1D4FD8]"
+              className="group inline-flex shrink-0 items-center gap-2.5 text-[0.9375rem] font-semibold text-[#3F39BD]"
             >
               Ver todas as perguntas
               <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1">

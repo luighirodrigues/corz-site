@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { desc, eq, sql } from "drizzle-orm";
 import { db, esquema } from "@/db";
-import { exigirSessao } from "@/lib/auth";
+import { exigirPermissao } from "@/lib/auth";
 import { formatarDataHora } from "@/lib/cliente";
 import { clsx } from "clsx";
 
@@ -9,16 +9,18 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Artigos" };
 
 const CORES = {
-  PUBLICADO: "#89E20D",
-  AGENDADO: "#EBAD28",
-  RASCUNHO: "#00ADE7",
-  ARQUIVADO: "#9AABB8",
+  PUBLICADO: "#6993E3",
+  AGENDADO: "#E3A21A",
+  EM_REVISAO: "#3F39BD",
+  RASCUNHO: "#6993E3",
+  ARQUIVADO: "#B6B8D9",
 } as const;
 
 const FILTROS = [
   { valor: "", rotulo: "Todos" },
   { valor: "PUBLICADO", rotulo: "Publicados" },
   { valor: "AGENDADO", rotulo: "Agendados" },
+  { valor: "EM_REVISAO", rotulo: "Em revisão" },
   { valor: "RASCUNHO", rotulo: "Rascunhos" },
   { valor: "ARQUIVADO", rotulo: "Arquivados" },
 ];
@@ -28,7 +30,7 @@ export default async function ListaArtigos({
 }: {
   searchParams: Promise<{ status?: string }>;
 }) {
-  await exigirSessao();
+  await exigirPermissao("blog:editar");
   const { status } = await searchParams;
 
   const valido = FILTROS.some((f) => f.valor && f.valor === status);
@@ -56,7 +58,7 @@ export default async function ListaArtigos({
       valido
         ? eq(
             esquema.artigos.status,
-            status as "PUBLICADO" | "AGENDADO" | "RASCUNHO" | "ARQUIVADO"
+            status as "PUBLICADO" | "AGENDADO" | "RASCUNHO" | "EM_REVISAO" | "ARQUIVADO"
           )
         : sql`true`
     )
@@ -68,13 +70,13 @@ export default async function ListaArtigos({
       <header className="flex flex-wrap items-end justify-between gap-5">
         <div>
           <span className="rotulo text-petroleo/45">Conteúdo</span>
-          <h1 className="mt-3 font-display text-[2rem] font-bold leading-tight tracking-[-0.036em] text-tinta-900">
+          <h1 className="mt-3 font-display text-[2rem] font-bold leading-tight tracking-[-0.02em] text-tinta-900">
             Artigos
           </h1>
         </div>
         <Link
           href="/admin/artigos/novo"
-          className="rounded-[10px] bg-[#1D4FD8] px-5 py-3 text-[0.9375rem] font-semibold text-branco transition-colors hover:bg-[#153bab]"
+          className="rounded-[10px] bg-[#3F39BD] px-5 py-3 text-[0.9375rem] font-medium text-branco transition-colors hover:bg-[#322DA0]"
         >
           Escrever artigo
         </Link>
@@ -96,7 +98,7 @@ export default async function ListaArtigos({
               {ativo && (
                 <span
                   aria-hidden
-                  className="absolute inset-x-4 -bottom-px h-[2px] bg-[#1D4FD8]"
+                  className="absolute inset-x-4 -bottom-px h-[2px] bg-[#3F39BD]"
                 />
               )}
             </Link>
@@ -106,7 +108,7 @@ export default async function ListaArtigos({
 
       {artigos.length === 0 ? (
         <div className="rounded-[10px] border border-dashed border-petroleo/22 bg-branco px-8 py-16 text-center">
-          <p className="font-display text-[1.25rem] font-semibold tracking-[-0.026em] text-tinta-900">
+          <p className="font-display text-[1.25rem] font-semibold tracking-[-0.02em] text-tinta-900">
             Nada por aqui ainda.
           </p>
           <p className="mx-auto mt-3 max-w-[42ch] text-[0.9375rem] leading-relaxed text-tinta-900/55">
@@ -116,7 +118,7 @@ export default async function ListaArtigos({
           </p>
           <Link
             href="/admin/artigos/novo"
-            className="mt-6 inline-block rounded-[10px] bg-[#1D4FD8] px-5 py-3 text-[0.9375rem] font-semibold text-branco"
+            className="mt-6 inline-block rounded-[10px] bg-[#3F39BD] px-5 py-3 text-[0.9375rem] font-medium text-branco"
           >
             Escrever o primeiro
           </Link>

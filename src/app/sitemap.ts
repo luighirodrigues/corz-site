@@ -1,10 +1,12 @@
 import type { MetadataRoute } from "next";
+import { headers } from "next/headers";
 import { solucoes } from "@/conteudo/solucoes";
-import { listarPublicados, listarCategorias } from "@/lib/artigos";
-import { abs, INDEXAVEL } from "@/lib/seo";
+import { listarPublicados } from "@/lib/artigos";
+import { validarHost } from "@/lib/dominios";
+import { abs } from "@/lib/seo";
 import { rotaOculta } from "@/lib/visibilidade";
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 /**
  * Sitemap.
@@ -17,7 +19,9 @@ export const revalidate = 3600;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Fora do domínio canônico não existe sitemap. Um ambiente de teste
   // não deve nem sugerir ao rastreador o que visitar.
-  if (!INDEXAVEL) return [];
+  const host = validarHost((await headers()).get("host"));
+  if (!host?.indexavel) return [];
+  if (host.dominio === "landing") return [{ url: `${host.origem}/` }];
 
   const agora = new Date();
 
@@ -25,13 +29,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { caminho: "/", prioridade: 1 },
     { caminho: "/solucoes", prioridade: 0.9 },
     { caminho: "/sobre", prioridade: 0.8 },
-    { caminho: "/sobre/equipe", prioridade: 0.5 },
     { caminho: "/sobre/carreiras", prioridade: 0.5 },
-    { caminho: "/sobre/imprensa", prioridade: 0.4 },
     { caminho: "/suporte", prioridade: 0.7 },
     { caminho: "/suporte/abrir-chamado", prioridade: 0.6 },
     { caminho: "/suporte/faq", prioridade: 0.7 },
     { caminho: "/blog", prioridade: 0.8 },
+    { caminho: "/materiais", prioridade: 0.7 },
     { caminho: "/podcast", prioridade: 0.5 },
     { caminho: "/contato", prioridade: 0.8 },
     { caminho: "/legal", prioridade: 0.2 },
@@ -57,14 +60,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   let artigos: MetadataRoute.Sitemap = [];
-  let categorias: MetadataRoute.Sitemap = [];
 
-  // O blog está fora do ar: nem artigo nem categoria são consultados.
+  // Se o blog sair do ar, os artigos deixam de ser consultados.
   if (!rotaOculta("/blog")) try {
-    const [lista, cats] = await Promise.all([
-      listarPublicados({ limite: 1000 }),
-      listarCategorias(),
-    ]);
+    const lista = await listarPublicados({ limite: 1000 });
 
     artigos = lista
       .filter((a) => a.publicadoEm || a.agendadoPara)
@@ -75,18 +74,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority: 0.7,
       }));
 
-    categorias = cats
-      .filter((c) => c.total > 0)
-      .map((c) => ({
-        url: abs(`/blog?categoria=${c.slug}`),
-        lastModified: agora,
-        changeFrequency: "weekly" as const,
-        priority: 0.5,
-      }));
+    // Categorias ficam fora: `/blog?categoria=x` declara `/blog` como
+    // canonical, e listar no mapa um endereço que se diz cópia de outro
+    // é sinal contraditório para o buscador.
   } catch {
     // Sem banco disponível no momento da geração, o sitemap ainda sai
     // com as páginas estáticas em vez de falhar por completo.
   }
 
-  return [...institucionais, ...paginasSolucoes, ...categorias, ...artigos];
+  return [...institucionais, ...paginasSolucoes, ...artigos];
 }

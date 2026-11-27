@@ -16,7 +16,7 @@ import {
 export const metadata: Metadata = metadados({
   titulo: "Perguntas frequentes",
   descricao:
-    "Tudo sobre a CORZ: o que fazemos, níveis de contrato, prazos de suporte, segurança e LGPD. Respostas objetivas para quem avalia um parceiro de infraestrutura crítica.",
+    "O que a CORZ faz, níveis de contrato, prazos de suporte, segurança e LGPD. Respostas objetivas para quem avalia um parceiro de infraestrutura crítica.",
   caminho: "/suporte/faq",
 });
 
@@ -65,7 +65,7 @@ export default function PaginaFaq() {
                   <li key={grupo.slug}>
                     <a
                       href={`#${grupo.slug}`}
-                      className="text-[0.9375rem] text-tinta-900/65 transition-colors hover:text-[#1D4FD8]"
+                      className="text-[0.9375rem] text-tinta-900/65 transition-colors hover:text-[#3F39BD]"
                     >
                       {grupo.titulo}
                     </a>
@@ -82,7 +82,7 @@ export default function PaginaFaq() {
                   className={gi > 0 ? "mt-16 scroll-mt-32" : "scroll-mt-32"}
                 >
                   <Revelar>
-                    <h2 className="font-display text-[clamp(1.5rem,2.8vw,2rem)] font-bold leading-[1.08] tracking-[-0.034em] text-tinta-900">
+                    <h2 className="font-display text-[clamp(1.5rem,2.8vw,2rem)] font-bold leading-[1.12] tracking-[-0.02em] text-tinta-900">
                       {grupo.titulo}
                     </h2>
                     <p className="mt-2 text-[0.9375rem] text-tinta-900/55">
@@ -97,7 +97,7 @@ export default function PaginaFaq() {
                         atraso={i * 50}
                         className="border-b border-petroleo/14 py-7"
                       >
-                        <dt className="font-display text-[1.0625rem] font-semibold leading-snug tracking-[-0.022em] text-tinta-900 sm:text-[1.125rem]">
+                        <dt className="font-display text-[1.0625rem] font-semibold leading-snug tracking-[-0.02em] text-tinta-900 sm:text-[1.125rem]">
                           {item.pergunta}
                         </dt>
                         <dd className="mt-3 max-w-[68ch] text-[0.9375rem] leading-[1.7] text-tinta-900/70">

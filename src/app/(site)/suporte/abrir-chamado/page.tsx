@@ -4,7 +4,13 @@ import FormularioChamado from "@/components/blocos/FormularioChamado";
 import Revelar from "@/components/sistema/Revelar";
 import { Envelope, Rotulo } from "@/components/sistema/primitivos";
 import { site } from "@/conteudo/site";
+import { omnisystemAtivo } from "@/lib/omnisystem";
 import { metadados, DadosEstruturados, grafo, pagina, trilha } from "@/lib/seo";
+
+// Lê a configuração de integração a cada requisição. Sem isso, o valor
+// ficaria congelado no momento da build e o formulário poderia esconder
+// (ou pedir) o documento mesmo com a integração em outro estado.
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = metadados({
   titulo: "Abrir chamado",
@@ -33,6 +39,7 @@ const PASSOS = [
 ];
 
 export default function PaginaAbrirChamado() {
+  const integrado = omnisystemAtivo();
   return (
     <>
       <DadosEstruturados
@@ -55,7 +62,9 @@ export default function PaginaAbrirChamado() {
         rotulo="Suporte técnico"
         titulo="Abrir chamado"
         destaque="com prioridade real."
-        texto="Quanto melhor a descrição, mais rápido o diagnóstico. Se a operação estiver parada neste momento, abra o chamado e ligue em seguida mesmo não sendo cliente CORZ."
+        texto={integrado
+          ? "Descreva o problema e informe o CPF ou CNPJ do cadastro para agilizar a triagem. Se a operação estiver parada, ligue para o suporte."
+          : "Quanto melhor a descrição, mais rápido o diagnóstico. Se a operação estiver parada neste momento, abra o chamado e ligue em seguida mesmo não sendo cliente CORZ."}
         migalhas={[
           { nome: "Início", caminho: "/" },
           { nome: "Suporte", caminho: "/suporte" },
@@ -69,7 +78,7 @@ export default function PaginaAbrirChamado() {
             <div className="lg:col-span-8">
               <Revelar>
                 <div className="relative rounded-[12px] border border-petroleo/14 bg-papel-050 p-7 sm:p-10">
-                  <FormularioChamado />
+                  <FormularioChamado integracaoOmnisystem={integrado} />
                 </div>
               </Revelar>
             </div>
@@ -87,7 +96,7 @@ export default function PaginaAbrirChamado() {
                         {String(i + 1).padStart(2, "0")}
                       </span>
                       <div>
-                        <h2 className="font-display text-[1rem] font-semibold tracking-[-0.022em] text-tinta-900">
+                        <h2 className="font-display text-[1rem] font-semibold tracking-[-0.02em] text-tinta-900">
                           {passo.titulo}
                         </h2>
                         <p className="mt-1.5 text-[0.875rem] leading-relaxed text-tinta-900/62">

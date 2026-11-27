@@ -106,7 +106,7 @@ export default async function PaginaSolucao({
               <Link
                 href="/contato"
                 data-cursor="acao"
-                className="group inline-flex flex-1 items-center justify-center gap-2.5 whitespace-nowrap rounded-[10px] px-5 py-3.5 text-[0.9375rem] font-semibold transition-opacity duration-300 hover:opacity-90"
+                className="group inline-flex flex-1 items-center justify-center gap-2.5 whitespace-nowrap rounded-[10px] px-5 py-3.5 text-[0.9375rem] font-normal transition-opacity duration-300 hover:opacity-90 tracking-[0.03em]"
                 style={{ background: cor, color: tintaSobre(cor) }}
               >
                 {s.cta.botao}
@@ -119,7 +119,7 @@ export default async function PaginaSolucao({
                 target="_blank"
                 rel="noopener noreferrer"
                 data-cursor="externo"
-                className="inline-flex items-center justify-center whitespace-nowrap rounded-[10px] border border-branco/22 px-5 py-3.5 text-[0.9375rem] font-semibold text-branco transition-colors duration-300 hover:border-branco hover:bg-branco hover:text-tinta-900"
+                className="inline-flex items-center justify-center whitespace-nowrap rounded-[10px] border border-branco/22 px-5 py-3.5 text-[0.9375rem] font-normal text-branco transition-colors duration-300 hover:border-branco hover:bg-branco hover:text-tinta-900 tracking-[0.03em]"
               >
                 Fale com a CORZ
               </a>
@@ -136,8 +136,7 @@ export default async function PaginaSolucao({
         <Envelope>
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <Revelar className="max-w-[38rem]">
-              <Rotulo cor="petroleo">O que esta frente cobre</Rotulo>
-              <h2 className="mt-5 font-display text-[clamp(1.625rem,3.2vw,2.5rem)] font-bold leading-[1.06] tracking-[-0.036em] text-tinta-900">
+              <h2 className="font-display text-[clamp(1.625rem,3.2vw,2.5rem)] font-bold leading-[1.12] tracking-[-0.02em] text-tinta-900">
                 {s.escopo}.
               </h2>
             </Revelar>
@@ -145,7 +144,7 @@ export default async function PaginaSolucao({
               <Link
                 href="/contato"
                 data-cursor="acao"
-                className="group inline-flex items-center gap-2.5 text-[0.9375rem] font-semibold text-[#1D4FD8]"
+                className="group inline-flex items-center gap-2.5 text-[0.9375rem] font-semibold text-[#3F39BD]"
               >
                 Montar o escopo da minha operação
                 <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1">
@@ -172,7 +171,7 @@ export default async function PaginaSolucao({
                       className="block h-[3px] w-8 rounded-full"
                       style={{ background: cor }}
                     />
-                    <h3 className="mt-4 font-display text-[1.25rem] font-bold leading-snug tracking-[-0.026em] text-tinta-900">
+                    <h3 className="mt-4 font-display text-[1.25rem] font-bold leading-snug tracking-[-0.02em] text-tinta-900">
                       {grupo.titulo}
                     </h3>
                     <p className="mt-2 text-[0.8125rem] font-medium text-tinta-900/40">
@@ -221,7 +220,7 @@ export default async function PaginaSolucao({
           <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
             <div className="lg:col-span-5">
               <Revelar>
-                <h2 className="font-display text-[clamp(1.625rem,3.2vw,2.5rem)] font-bold leading-[1.06] tracking-[-0.036em] text-tinta-900">
+                <h2 className="font-display text-[clamp(1.625rem,3.2vw,2.5rem)] font-bold leading-[1.12] tracking-[-0.02em] text-tinta-900">
                   {s.dor.titulo}
                 </h2>
                 <p className="mt-6 max-w-[48ch] text-[1.0625rem] leading-[1.66] text-tinta-900/68">
@@ -243,7 +242,7 @@ export default async function PaginaSolucao({
 
             <div className="lg:col-span-7">
               <Revelar atraso={80}>
-                <p className="font-display text-[1.25rem] font-semibold tracking-[-0.024em] text-tinta-900">
+                <p className="font-display text-[1.25rem] font-semibold tracking-[-0.02em] text-tinta-900">
                   O que costuma estar acontecendo agora
                 </p>
               </Revelar>
@@ -277,7 +276,7 @@ export default async function PaginaSolucao({
       />
 
       {/* Como a CORZ opera */}
-      <section className="sup-escura relative overflow-hidden bg-tinta-950 py-20 text-branco sm:py-24">
+      <section className="sup-escura gradiente-1 granulado relative overflow-hidden  py-20 text-branco sm:py-24">
         <div
           aria-hidden
           className="absolute right-[-12%] top-[-20%] h-[38rem] w-[38rem] rounded-full opacity-25"
@@ -289,7 +288,7 @@ export default async function PaginaSolucao({
         <Envelope className="relative">
           <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
             <Revelar className="max-w-[34rem]">
-              <h2 className="font-display text-[clamp(1.75rem,3.6vw,2.75rem)] font-bold leading-[1.04] tracking-[-0.038em]">
+              <h2 className="font-display text-[clamp(1.75rem,3.6vw,2.75rem)] font-bold leading-[1.12] tracking-[-0.02em]">
                 {s.solucao.titulo}
               </h2>
             </Revelar>
@@ -317,7 +316,7 @@ export default async function PaginaSolucao({
                   className="block h-[3px] w-8 rounded-full transition-all duration-500 ease-[var(--ease-corz)] group-hover:w-14"
                   style={{ background: cor }}
                 />
-                <h3 className="mt-5 font-display text-[1.0625rem] font-semibold leading-snug tracking-[-0.022em] text-branco">
+                <h3 className="mt-5 font-display text-[1.0625rem] font-semibold leading-snug tracking-[-0.02em] text-branco">
                   {item.titulo}
                 </h3>
                 <p className="mt-3 text-[0.9375rem] leading-[1.64] text-branco/58">
@@ -408,7 +407,7 @@ export default async function PaginaSolucao({
                   >
                     <Icone nome={o.icone} className="h-6 w-6" />
                   </span>
-                  <h3 className="mt-5 font-display text-[1.0625rem] font-semibold tracking-[-0.022em] text-tinta-900">
+                  <h3 className="mt-5 font-display text-[1.0625rem] font-semibold tracking-[-0.02em] text-tinta-900">
                     {o.nome}
                   </h3>
                   <p className="mt-2 text-[0.875rem] leading-relaxed text-tinta-900/60">

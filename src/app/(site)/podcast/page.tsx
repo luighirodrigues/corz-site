@@ -68,6 +68,7 @@ export default function PaginaPodcast() {
       />
 
       <CabecalhoPagina
+        foto="/fotos/reuniao-equipe.webp"
         rotulo="Papo com o Sócio"
         titulo="Conversa sem roteiro sobre"
         destaque="o que derruba operação."
@@ -79,7 +80,7 @@ export default function PaginaPodcast() {
       />
 
       {/* Episódio em destaque */}
-      <section className="sup-escura relative overflow-hidden border-t border-branco/10 bg-tinta-950 py-16 text-branco sm:py-20">
+      <section className="sup-escura gradiente-1 granulado relative overflow-hidden border-t border-branco/10  py-16 text-branco sm:py-20">
                 <Envelope className="relative">
           <div className="grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-14">
             <div className="lg:col-span-7">
@@ -90,31 +91,39 @@ export default function PaginaPodcast() {
                     titulo={`Papo com o Sócio, episódio ${episodioDestaque.numero}: ${episodioDestaque.titulo}`}
                   />
                 ) : (
-                  /* Espaço reservado. Sai do ar assim que o primeiro
-                     episódio receber o identificador do vídeo em
-                     `conteudo/podcast.ts`. */
-                  <div className="flex aspect-video w-full flex-col items-center justify-center gap-4 rounded-[var(--radius-bloco)] border border-dashed border-branco/18 bg-branco/[0.025] px-8 text-center">
-                    <span
-                      aria-hidden
-                      className="flex h-16 w-16 items-center justify-center rounded-full border border-branco/20"
-                    >
-                      <svg viewBox="0 0 12 12" className="ml-1 h-5 w-5 text-branco/45" fill="currentColor">
-                        <path d="M2 1l8 5-8 5z" />
-                      </svg>
+                  /* Sem vídeo informado ainda em `conteudo/podcast.ts`:
+                     a capa leva ao canal no YouTube. */
+                  <a
+                    href={canal}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group relative block aspect-video w-full overflow-hidden rounded-[var(--radius-bloco)] border border-sinal/25"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/fotos/reuniao-equipe.webp"
+                      alt="Sócios da CORZ em conversa no escritório"
+                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-[var(--ease-corz)] group-hover:scale-[1.03]"
+                    />
+                    <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-noite/90 via-noite/30 to-transparent" />
+                    <span className="absolute bottom-5 left-5 flex items-center gap-4 sm:bottom-7 sm:left-7">
+                      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-branco text-noite transition-transform duration-300 group-hover:scale-105">
+                        <svg viewBox="0 0 12 12" aria-hidden className="ml-0.5 h-4 w-4" fill="currentColor">
+                          <path d="M2 1l8 5-8 5z" />
+                        </svg>
+                      </span>
+                      <span className="text-[0.9375rem] font-medium text-branco">
+                        Assistir no YouTube
+                      </span>
                     </span>
-                    <p className="max-w-[42ch] text-[0.9375rem] leading-relaxed text-branco/45">
-                      Espaço reservado para o vídeo do episódio. Assim que o
-                      link do YouTube for informado, o player aparece aqui.
-                    </p>
-                  </div>
+                  </a>
                 )}
               </Revelar>
             </div>
 
             <div className="lg:col-span-5">
               <Revelar atraso={100}>
-                <Rotulo cor="ciano">Episódio em destaque</Rotulo>
-                <h2 className="mt-5 font-display text-[clamp(1.5rem,3vw,2.125rem)] font-bold leading-[1.08] tracking-[-0.034em]">
+                <h2 className="font-display text-[clamp(1.5rem,3vw,2.125rem)] font-bold leading-[1.12] tracking-[-0.02em]">
                   {episodioDestaque?.titulo ?? episodios[0]!.titulo}
                 </h2>
                 <p className="mt-4 max-w-[46ch] text-[1rem] leading-[1.68] text-branco/58">
@@ -125,7 +134,7 @@ export default function PaginaPodcast() {
                   target="_blank"
                   rel="noopener noreferrer"
                   data-cursor="externo"
-                  className="group mt-8 inline-flex items-center gap-2.5 rounded-[10px] border border-branco/22 px-6 py-3.5 text-[0.9375rem] font-semibold text-branco transition-colors duration-300 hover:border-branco hover:bg-branco hover:text-tinta-900"
+                  className="group mt-8 inline-flex items-center gap-2.5 rounded-[10px] border border-branco/22 px-6 py-3.5 text-[0.9375rem] font-normal text-branco transition-colors duration-300 hover:border-branco hover:bg-branco hover:text-tinta-900 tracking-[0.03em]"
                 >
                   <svg viewBox="0 0 24 24" aria-hidden className="h-4 w-4" fill="currentColor">
                     <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1c.5-1.9.5-5.8.5-5.8s0-3.9-.5-5.8ZM9.6 15.6V8.4l6.2 3.6-6.2 3.6Z" />
@@ -149,11 +158,11 @@ export default function PaginaPodcast() {
             {episodios.map((ep, i) => {
               const Conteudo = (
                 <>
-                  <span className="font-wide text-[2rem] font-bold leading-none tabular-nums tracking-[-0.04em] text-petroleo/20 transition-colors duration-300 group-hover:text-[#1D4FD8] sm:col-span-1">
+                  <span className="font-wide text-[2rem] font-bold leading-none tabular-nums tracking-[-0.02em] text-petroleo/20 transition-colors duration-300 group-hover:text-[#3F39BD] sm:col-span-1">
                     {ep.numero}
                   </span>
                   <div className="sm:col-span-7">
-                    <h2 className="font-display text-[1.1875rem] font-semibold leading-snug tracking-[-0.026em] text-tinta-900">
+                    <h2 className="font-display text-[1.1875rem] font-semibold leading-snug tracking-[-0.02em] text-tinta-900">
                       {ep.titulo}
                     </h2>
                     <p className="mt-2 max-w-[60ch] text-[0.9375rem] leading-[1.62] text-tinta-900/62">
@@ -167,7 +176,7 @@ export default function PaginaPodcast() {
                     <span
                       className={`inline-flex items-center gap-2.5 rounded-[10px] border px-4 py-2 text-[0.8125rem] font-semibold transition-colors duration-300 ${
                         ep.youtube
-                          ? "border-petroleo/20 text-tinta-900 group-hover:border-[#1D4FD8] group-hover:bg-[#1D4FD8] group-hover:text-branco"
+                          ? "border-petroleo/20 text-tinta-900 group-hover:border-[#3F39BD] group-hover:bg-[#3F39BD] group-hover:text-branco"
                           : "border-petroleo/12 text-tinta-900/40"
                       }`}
                     >
@@ -212,7 +221,7 @@ export default function PaginaPodcast() {
                 target="_blank"
                 rel="noopener noreferrer"
                 data-cursor="externo"
-                className="font-medium text-[#1D4FD8]"
+                className="font-medium text-[#3F39BD]"
               >
                 @corztecnologia
               </a>{" "}

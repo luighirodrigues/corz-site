@@ -14,7 +14,7 @@ import Revelar from "@/components/sistema/Revelar";
  */
 export default function Perguntas({
   itens,
-  titulo = "Perguntas que a diretoria costuma fazer",
+  titulo = "Perguntas que fazem para a CORZ",
   rotulo = "Dúvidas frequentes",
   escuro,
 }: {
@@ -36,8 +36,7 @@ export default function Perguntas({
         <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
           <div className="lg:col-span-4">
             <Revelar>
-              <Rotulo cor={escuro ? "branco" : "petroleo"}>{rotulo}</Rotulo>
-              <h2 className="mt-6 font-display text-[clamp(1.875rem,3.4vw,2.75rem)] font-bold leading-[1] tracking-[-0.035em]">
+              <h2 className="font-display text-[clamp(1.875rem,3.4vw,2.75rem)] font-bold leading-[1.12] tracking-[-0.02em]">
                 {titulo}
               </h2>
             </Revelar>

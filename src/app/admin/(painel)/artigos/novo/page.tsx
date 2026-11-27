@@ -1,17 +1,19 @@
 import { db, esquema } from "@/db";
-import { exigirSessao, podeAoMenos } from "@/lib/auth";
+import { exigirPermissao } from "@/lib/auth";
+import { temPermissao } from "@/lib/admin/permissoes";
 import EditorArtigo from "@/components/admin/EditorArtigo";
+import { listarOpcoesMateriais } from "@/lib/materiais";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Novo artigo" };
 
 export default async function NovoArtigo() {
-  const sessao = await exigirSessao();
+  const sessao = await exigirPermissao("blog:editar");
 
-  const categorias = await db
+  const [categorias, materiais] = await Promise.all([db
     .select({ id: esquema.categorias.id, nome: esquema.categorias.nome })
     .from(esquema.categorias)
-    .orderBy(esquema.categorias.ordem);
+    .orderBy(esquema.categorias.ordem), listarOpcoesMateriais()]);
 
   return (
     <div className="space-y-8">
@@ -20,7 +22,8 @@ export default async function NovoArtigo() {
       </header>
       <EditorArtigo
         categorias={categorias}
-        podePublicar={podeAoMenos(sessao.papel, "EDITOR")}
+        materiais={materiais}
+        podePublicar={temPermissao(sessao.cargo, "blog:publicar")}
       />
     </div>
   );

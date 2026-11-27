@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { site } from "@/conteudo/site";
-import { DOMINIO_CANONICO, INDEXAVEL } from "@/lib/constantes";
+import { origemOficial } from "@/lib/dominios";
 
-export const URL_BASE = site.url.replace(/\/$/, "");
+export const URL_BASE = origemOficial("site");
 
 /**
  * Nome do site como ele deve aparecer no resultado de busca e no cartão
@@ -25,8 +25,6 @@ export const NOME_DO_SITE =
  * vários raspadores de preview desistem antes de baixar meio megabyte.
  */
 export const IMAGEM_CARTAO = "/marca/og-corz.jpg";
-
-export { DOMINIO_CANONICO, INDEXAVEL };
 
 export function abs(caminho = "/") {
   return `${URL_BASE}${caminho.startsWith("/") ? caminho : `/${caminho}`}`;
@@ -68,24 +66,25 @@ export function metadados({
 }): Metadata {
   const url = abs(caminho);
   const og = imagem ?? abs(IMAGEM_CARTAO);
+  /* Medidas só do cartão padrão, que é 1200 × 630. Capa de artigo tem
+     proporção própria, e medida errada faz o cartão sair cortado. */
+  const imagemOg = imagem
+    ? { url: og, alt: titulo }
+    : { url: og, width: 1200, height: 630, alt: titulo, type: "image/jpeg" };
 
   return {
     title: absoluto ? { absolute: titulo } : titulo,
     description: descricao,
-    alternates: { canonical: url },
-    robots: noindex || !INDEXAVEL
-      ? { index: false, follow: false, nocache: true }
-      : {
-          index: true,
-          follow: true,
-          googleBot: {
-            index: true,
-            follow: true,
-            "max-image-preview": "large",
-            "max-snippet": -1,
-            "max-video-preview": -1,
-          },
-        },
+    alternates: {
+      canonical: url,
+      // Site em um idioma só: declarar pt-BR e x-default evita que o
+      // buscador trate a página como sem idioma definido.
+      languages: { "pt-BR": url, "x-default": url },
+      // Repetido aqui porque o `alternates` da página substitui o do
+      // layout por inteiro, e o feed sumiria de todas as páginas.
+      types: { "application/rss+xml": [{ url: abs("/blog/rss.xml"), title: "Blog da CORZ" }] },
+    },
+    ...(noindex ? { robots: { index: false, follow: false, nocache: true } } : {}),
     openGraph: {
       type: tipo,
       url,
@@ -93,7 +92,7 @@ export function metadados({
       title: titulo,
       description: descricao,
       locale: "pt_BR",
-      images: [{ url: og, width: 1200, height: 630, alt: titulo }],
+      images: [imagemOg],
       ...(tipo === "article"
         ? {
             publishedTime: publicadoEm,
@@ -137,7 +136,6 @@ export function organizacao() {
     },
     image: abs("/marca/corz-simbolo.png"),
     description: site.descricao,
-    slogan: site.assinatura,
     foundingDate: site.fundacao,
     taxID: site.cnpj,
     telephone: site.telefoneE164,
@@ -208,9 +206,8 @@ export function siteWeb() {
     alternateName: [site.nomeCompleto, site.nome],
     inLanguage: "pt-BR",
     publisher: { "@id": ID_ORG },
-    // Sem `potentialAction`. A busca vivia no blog, que está fora do ar,
-    // e declarar uma ação que responde 404 é a forma mais silenciosa de
-    // entregar ao buscador uma área que não deveria aparecer.
+    // Sem `potentialAction`: o site não tem busca interna, e declarar uma
+    // ação de busca que não existe é marcação enganosa.
   };
 }
 

@@ -9,7 +9,7 @@ import { marcarConversao } from "@/components/sistema/Medicao";
 const INTERESSES = [
   "Conectividade & Redes",
   "Cloud & Datacenter",
-  "Modern Workplace",
+  "TI e Produtividade",
   "Cibersegurança",
   "Mais de uma frente",
   "Ainda não sei",
@@ -90,8 +90,7 @@ export default function FormularioContato({
   if (estado === "enviado") {
     return (
       <div className="rounded-[12px] border border-positivo/40 bg-positivo/[0.06] p-8">
-        <Rotulo cor="petroleo">Recebido</Rotulo>
-        <p className="mt-5 font-display text-[1.5rem] font-bold leading-snug tracking-[-0.03em] text-tinta-900">
+        <p className="font-display text-[1.5rem] font-bold leading-snug tracking-[-0.02em] text-tinta-900">
           Sua solicitação chegou até nós.
         </p>
         <p className="mt-3 max-w-[46ch] text-[0.9375rem] leading-relaxed text-tinta-900/70">
@@ -104,7 +103,7 @@ export default function FormularioContato({
   }
 
   const campo =
-    "mt-2 w-full rounded-[10px] border border-petroleo/20 bg-branco px-4 py-3 text-[0.9375rem] text-tinta-900 outline-none transition-colors duration-200 placeholder:text-tinta-900/30 focus:border-[#1D4FD8]";
+    "mt-2 w-full rounded-[10px] border border-petroleo/20 bg-branco px-4 py-3 text-[0.9375rem] text-tinta-900 outline-none transition-colors duration-200 placeholder:text-tinta-900/30 focus:border-[#3F39BD]";
 
   return (
     <form onSubmit={aoEnviar} noValidate className="space-y-6">
@@ -202,9 +201,9 @@ export default function FormularioContato({
         disabled={estado === "enviando"}
         data-cursor="acao"
         className={clsx(
-          "inline-flex w-full items-center justify-center gap-2.5 rounded-[10px] bg-[#1D4FD8] px-6 py-4",
+          "inline-flex w-full items-center justify-center gap-2.5 rounded-[10px] bg-[#3F39BD] px-6 py-4",
           "text-[0.9375rem] font-semibold text-branco transition-colors duration-300",
-          "hover:bg-[#153bab] disabled:opacity-50 sm:w-auto"
+          "hover:bg-[#322DA0] disabled:opacity-50 sm:w-auto"
         )}
       >
         {estado === "enviando" ? "Enviando…" : "Enviar solicitação"}

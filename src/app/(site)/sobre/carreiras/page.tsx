@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import CabecalhoPagina from "@/components/blocos/CabecalhoPagina";
-import FormularioContato from "@/components/blocos/FormularioContato";
+import FormularioCandidatura from "@/components/blocos/FormularioCandidatura";
 import Revelar from "@/components/sistema/Revelar";
 import { Envelope, Rotulo, Destaque } from "@/components/sistema/primitivos";
 import { metadados, DadosEstruturados, grafo, pagina, trilha } from "@/lib/seo";
@@ -63,6 +63,7 @@ export default function PaginaCarreiras() {
       />
 
       <CabecalhoPagina
+        foto="/fotos/equipe-noturna.webp"
         rotulo="Carreiras"
         titulo="Trabalhar na CORZ é"
         destaque="crescer com propósito."
@@ -79,8 +80,7 @@ export default function PaginaCarreiras() {
           <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
             <div className="lg:col-span-4">
               <Revelar>
-                <Rotulo cor="petroleo">Como trabalhamos</Rotulo>
-                <p className="mt-6 max-w-[38ch] font-display text-[1.5rem] font-bold leading-[1.14] tracking-[-0.032em] text-tinta-900">
+                <p className="max-w-[38ch] font-display text-[1.5rem] font-bold leading-[1.14] tracking-[-0.02em] text-tinta-900">
                   Quatro coisas que a gente leva{" "}
                   <Destaque>a sério de verdade.</Destaque>
                 </p>
@@ -99,7 +99,7 @@ export default function PaginaCarreiras() {
                     <span className="font-mono text-[0.6875rem] tabular-nums text-petroleo/35 sm:col-span-1">
                       {String(i + 1).padStart(2, "0")}
                     </span>
-                    <h2 className="font-display text-[1.0625rem] font-semibold leading-snug tracking-[-0.024em] text-tinta-900 sm:col-span-4">
+                    <h2 className="font-display text-[1.0625rem] font-semibold leading-snug tracking-[-0.02em] text-tinta-900 sm:col-span-4">
                       {p.titulo}
                     </h2>
                     <p className="text-[0.9375rem] leading-[1.66] text-tinta-900/65 sm:col-span-7">
@@ -113,7 +113,7 @@ export default function PaginaCarreiras() {
         </Envelope>
       </section>
 
-      <section className="sup-escura relative overflow-hidden bg-tinta-950 py-20 text-branco sm:py-24">
+      <section className="sup-escura gradiente-1 granulado relative overflow-hidden  py-20 text-branco sm:py-24">
                 <Envelope className="relative">
           <div className="grid gap-14 lg:grid-cols-12 lg:gap-16">
             <div className="lg:col-span-5">
@@ -134,22 +134,13 @@ export default function PaginaCarreiras() {
                     </li>
                   ))}
                 </ul>
-                <p className="mt-7 max-w-[46ch] text-[0.875rem] leading-relaxed text-branco/45">
-                  Não vemos vaga aberta como pré-requisito. Currículo bom fica
-                  no radar. Quando a posição abre, chamamos quem já está na
-                  lista.
-                </p>
               </Revelar>
             </div>
 
             <div className="lg:col-span-7">
               <Revelar atraso={120}>
                 <div className="rounded-[12px] border border-branco/12 bg-branco p-7 sm:p-10">
-                  <FormularioContato
-                    origem="MATERIAL"
-                    titulo="Envie sua candidatura"
-                    descricao="Conte em qual área você atua e o que você já resolveu. Se tiver portfólio, GitHub ou LinkedIn, coloque o link na mensagem."
-                  />
+                  <FormularioCandidatura />
                 </div>
               </Revelar>
             </div>

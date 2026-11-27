@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import Heroi from "@/components/inicio/Heroi";
 import Cadeia from "@/components/inicio/Cadeia";
-import CustoParada from "@/components/inicio/CustoParada";
 import QuatroPerguntas from "@/components/inicio/QuatroPerguntas";
-import CamadasTI from "@/components/inicio/CamadasTI";
 import GradeSolucoes from "@/components/inicio/GradeSolucoes";
 import Confianca from "@/components/inicio/Confianca";
 import Perguntas from "@/components/blocos/Perguntas";
@@ -33,7 +31,7 @@ export const metadata: Metadata = metadados({
   titulo: NOME_DO_SITE,
   absoluto: true,
   descricao:
-    "A CORZ mantém no ar a operação de empresas com múltiplas unidades: conectividade e redes, cloud e datacenter, modern workplace e cibersegurança, monitorados 24 horas por dia. Desde 2012, em Pelotas/RS.",
+    "Continuidade operacional para empresas com múltiplas unidades: conectividade e redes, cloud e datacenter, TI e produtividade e cibersegurança, 24 horas por dia.",
   caminho: "/",
 });
 
@@ -41,7 +39,7 @@ const FAQ = [
   {
     pergunta: "O que exatamente a CORZ faz?",
     resposta:
-      "A CORZ responde pela continuidade operacional de empresas com múltiplas unidades, em quatro frentes: Conectividade e Redes, que liga cada ponto e mantém o link no ar; Cloud e Datacenter, que hospeda os ambientes e garante a volta quando algo falha; Modern Workplace, que sustenta o dia a dia de quem usa a tecnologia; e Cibersegurança, que protege as três. Não vendemos internet nem equipamento: respondemos pelo fato de a operação continuar funcionando.",
+      "A CORZ responde pela continuidade operacional de empresas com múltiplas unidades, em quatro frentes: Conectividade e Redes, que liga cada ponto e mantém o link no ar; Cloud e Datacenter, que hospeda os ambientes e garante a volta quando algo falha; TI e Produtividade, que sustenta o dia a dia de quem usa a tecnologia; e Cibersegurança, que protege as três. Não vendemos internet nem equipamento: respondemos pelo fato de a operação continuar funcionando.",
   },
   {
     pergunta: "A CORZ atende empresas fora do Rio Grande do Sul?",
@@ -78,7 +76,7 @@ export default function PaginaInicial() {
           pagina({
             nome: "CORZ Tecnologia, continuidade operacional",
             descricao:
-              "Conectividade e Redes, Cloud e Datacenter, Modern Workplace e Cibersegurança para empresas com múltiplas unidades.",
+              "Conectividade e Redes, Cloud e Datacenter, TI e Produtividade e Cibersegurança para empresas com múltiplas unidades.",
             caminho: "/",
           }),
           perguntas(FAQ)
@@ -89,9 +87,7 @@ export default function PaginaInicial() {
       <GradeSolucoes />
       <Confianca />
       <Cadeia />
-      <CustoParada />
       <QuatroPerguntas />
-      <CamadasTI />
       <Perguntas itens={FAQ} />
       <ChamadaFinal
         titulo="Você sabe quantas horas sua operação parou"

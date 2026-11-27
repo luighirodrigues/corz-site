@@ -1,5 +1,5 @@
 import Image from "next/image";
-import mancheBranco from "../../../public/marca/manche-branco.png";
+import mancheSelo from "../../../public/marca/manche-selo.svg";
 
 /**
  * Assinatura de quem fez.
@@ -27,14 +27,14 @@ export default function FeitoPor() {
           target="_blank"
           rel="noopener"
           data-cursor="externo"
-          className="group inline-flex items-center gap-3 text-[0.75rem] font-semibold uppercase tracking-[0.16em] text-branco/55 transition-colors duration-300 hover:text-branco/85"
+          className="group inline-flex items-center gap-2.5 text-[0.75rem] font-semibold sm:gap-[1.125rem] sm:text-[1.125rem] uppercase tracking-[0.16em] text-branco/55 transition-colors duration-300 hover:text-branco/85"
         >
           <span>Feito por</span>
           <Image
-            src={mancheBranco}
+            src={mancheSelo}
             alt="Manche"
-            className="h-[1.125rem] w-auto opacity-75 transition-opacity duration-300 group-hover:opacity-100"
-            sizes="140px"
+            unoptimized
+            className="h-auto w-[132px] transition-transform sm:w-[196px] sm:min-w-[196px] duration-300 ease-[var(--ease-corz)] group-hover:-translate-y-0.5 group-hover:-rotate-1"
           />
         </a>
       </div>

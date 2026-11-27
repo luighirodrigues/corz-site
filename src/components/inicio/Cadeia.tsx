@@ -1,3 +1,4 @@
+import LuzMarca from "@/components/sistema/LuzMarca";
 import Link from "next/link";
 import { Envelope, Rotulo, Destaque } from "@/components/sistema/primitivos";
 import Revelar from "@/components/sistema/Revelar";
@@ -18,13 +19,13 @@ import BarramentoUnidade from "./BarramentoUnidade";
  */
 export default function Cadeia() {
   return (
-    <section className="sup-escura relative overflow-hidden border-t border-branco/10 bg-tinta-950 py-20 text-branco sm:py-28">
+    <section className="sup-escura gradiente-1 granulado tem-luz relative overflow-hidden border-t border-branco/10  py-20 text-branco sm:py-28">
+      <LuzMarca variante={4} />
       <Envelope className="relative">
         <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
           <div className="lg:col-span-5">
             <Revelar>
-              <Rotulo cor="ciano">Conectividade</Rotulo>
-              <h2 className="mt-6 font-display text-[clamp(1.875rem,3.8vw,3rem)] font-bold leading-[1.02] tracking-[-0.038em]">
+              <h2 className="font-display text-[clamp(1.875rem,3.8vw,3rem)] font-bold leading-[1.12] tracking-[-0.02em]">
                 Conectividade é a alma do{" "}
                 <Destaque>negócio moderno.</Destaque>
               </h2>
@@ -34,11 +35,6 @@ export default function Cadeia() {
                 Estar sem conexão e sem proteção é estar sem faturar. Não existe
                 mais operação que funcione offline por algumas horas e recupere
                 o prejuízo depois.
-              </p>
-              <p className="mt-5 max-w-[44ch] text-[1rem] leading-[1.68] text-branco/50">
-                Nenhum diretor perde o sono pensando em roteador. Perde pensando
-                na manhã em que a operação não anda e ninguém sabe dizer quando
-                volta.
               </p>
             </Revelar>
             <Revelar atraso={160}>

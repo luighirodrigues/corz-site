@@ -112,8 +112,8 @@ export default function BarramentoUnidade() {
           className="h-px flex-1 transition-all duration-500"
           style={{
             background: caiu
-              ? "linear-gradient(90deg, #E20D50 0%, rgba(226,13,80,0.14) 100%)"
-              : "linear-gradient(90deg, #00ADE7 0%, rgba(0,173,231,0.14) 100%)",
+              ? "linear-gradient(90deg, #B44A5C 0%, rgba(226,13,80,0.14) 100%)"
+              : "linear-gradient(90deg, #6993E3 0%, rgba(0,173,231,0.14) 100%)",
           }}
         />
       </div>
@@ -164,13 +164,6 @@ export default function BarramentoUnidade() {
           </li>
         ))}
       </ul>
-
-      <p className="mt-7 border-t border-branco/10 pt-6 text-[1rem] leading-[1.6] text-branco/70">
-        Quando o link cai, não cai a internet.{" "}
-        <strong className="font-semibold text-branco">
-          Cai o faturamento.
-        </strong>
-      </p>
     </div>
   );
 }

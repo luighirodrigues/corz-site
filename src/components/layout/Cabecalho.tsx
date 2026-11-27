@@ -54,7 +54,7 @@ export default function Cabecalho() {
         className={clsx(
           "fixed inset-x-0 top-0 z-[100] transition-colors duration-500 ease-[var(--ease-corz)]",
           rolado || aberto
-            ? "border-b border-branco/10 bg-tinta-950/92 backdrop-blur-xl"
+            ? "border-b border-branco/10 bg-tinta-950/55 backdrop-blur-xl backdrop-saturate-150"
             : "border-b border-transparent"
         )}
       >
@@ -91,7 +91,7 @@ export default function Cabecalho() {
                   <Link
                     href={item.href}
                     className={clsx(
-                      "relative flex items-center gap-1.5 px-3.5 py-2 text-[0.875rem] font-medium tracking-[-0.01em] transition-colors duration-200",
+                      "relative flex items-center gap-1.5 px-3.5 py-2 text-[1rem] font-light transition-colors duration-200",
                       ativo ? "text-branco" : "text-branco/62 hover:text-branco"
                     )}
                     aria-expanded={temFilhos ? submenu === item.href : undefined}
@@ -126,25 +126,22 @@ export default function Cabecalho() {
                   {temFilhos && (
                     <div
                       className={clsx(
-                        "absolute left-0 top-full w-[19rem] origin-top-left pt-3 transition-all duration-300 ease-[var(--ease-corz)]",
+                        "absolute -left-2 top-full w-[17rem] origin-top-left pt-3 transition-all duration-300 ease-[var(--ease-corz)]",
                         submenu === item.href
                           ? "pointer-events-auto opacity-100 translate-y-0"
                           : "pointer-events-none opacity-0 -translate-y-1"
                       )}
                     >
-                      <div className="overflow-hidden border border-branco/12 bg-tinta-900">
-                        {filhos.map((filho, i) => (
+                      <div className="overflow-hidden rounded-[12px] border border-branco/10 bg-tinta-950/85 p-1.5 shadow-[0_24px_48px_-24px_rgb(0_0_0/0.6)] backdrop-blur-xl">
+                        {filhos.map((filho) => (
                           <Link
                             key={filho.href}
                             href={filho.href}
                             className={clsx(
-                              "flex items-center gap-3 px-4 py-3 text-[0.875rem] text-branco/70 transition-colors duration-200 hover:bg-branco/[0.04] hover:text-branco",
-                              i > 0 && "border-t border-branco/8"
+                              "flex items-center rounded-[8px] px-3.5 py-3 text-[0.9375rem] font-light text-branco/80 transition-colors duration-200 hover:bg-branco/[0.07] hover:text-branco",
+                              caminho === filho.href && "bg-branco/[0.07] text-branco"
                             )}
                           >
-                            <span className="text-[0.6875rem] font-semibold opacity-35 tabular-nums">
-                              {String(i + 1).padStart(2, "0")}
-                            </span>
                             {filho.rotulo}
                           </Link>
                         ))}
@@ -159,7 +156,7 @@ export default function Cabecalho() {
           <div className="ml-auto flex items-center gap-3 lg:ml-4">
             <Link
               href="/contato"
-              className="hidden rounded-[10px] bg-[#1D4FD8] px-5 py-2.5 text-[0.875rem] font-semibold text-branco transition-colors duration-300 hover:bg-[#153bab] sm:inline-flex"
+              className="hidden rounded-[10px] bg-[#3F39BD] px-5 py-2.5 text-[0.9375rem] font-light text-branco transition-colors duration-300 hover:bg-[#322DA0] sm:inline-flex tracking-[0.03em]"
               data-cursor="acao"
             >
               Diagnóstico gratuito
@@ -219,11 +216,8 @@ export default function Cabecalho() {
                   <div className="flex items-center">
                     <Link
                       href={item.href}
-                      className="flex-1 py-4 font-display text-[1.5rem] font-semibold tracking-[-0.03em] text-branco"
+                      className="flex-1 py-4 font-sans text-[1.375rem] font-light text-branco"
                     >
-                      <span className="mr-3 text-[0.6875rem] font-semibold opacity-30">
-                        {String(i + 1).padStart(2, "0")}
-                      </span>
                       {item.rotulo}
                     </Link>
                     {temFilhos && (
@@ -283,7 +277,7 @@ export default function Cabecalho() {
           <div className="mt-10 space-y-3">
             <Link
               href="/contato"
-              className="flex items-center justify-center rounded-[10px] bg-[#1D4FD8] px-5 py-4 font-semibold text-branco"
+              className="flex items-center justify-center rounded-[10px] bg-[#3F39BD] px-5 py-4 font-normal text-branco tracking-[0.03em]"
             >
               Diagnóstico gratuito
             </Link>
@@ -291,7 +285,7 @@ export default function Cabecalho() {
               href={site.whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center rounded-[10px] border border-branco/25 px-5 py-4 font-semibold text-branco"
+              className="flex items-center justify-center rounded-[10px] border border-branco/25 px-5 py-4 font-normal text-branco tracking-[0.03em]"
             >
               Falar no WhatsApp
             </a>

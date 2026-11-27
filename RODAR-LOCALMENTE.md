@@ -15,7 +15,7 @@ Para conferir, abra o **PowerShell** e rode:
 node -v
 ```
 
-Precisa aparecer `v20` ou maior. Se aparecer erro, feche e reabra o
+Precisa aparecer `v24`. Se aparecer erro, feche e reabra o
 PowerShell — o instalador só passa a valer numa janela nova.
 
 ---

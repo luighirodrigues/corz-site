@@ -46,9 +46,20 @@ export default function AvisoCookies() {
       .some((c) => c.startsWith(`${COOKIE_CONSENTIMENTO}=`));
     if (jaEscolheu) return;
 
-    setVisivel(true);
-    const t = window.setTimeout(() => setEntrou(true), 900);
-    return () => window.clearTimeout(t);
+    /* O estado muda só dentro do temporizador, nunca direto no efeito.
+       Monta a faixa ainda invisível e, no quadro seguinte, liga a
+       entrada, para a transição ter de onde partir. */
+    let quadro = 0;
+    const t = window.setTimeout(() => {
+      setVisivel(true);
+      quadro = requestAnimationFrame(() => {
+        quadro = requestAnimationFrame(() => setEntrou(true));
+      });
+    }, 900);
+    return () => {
+      window.clearTimeout(t);
+      cancelAnimationFrame(quadro);
+    };
   }, []);
 
   if (!visivel) return null;
@@ -94,7 +105,7 @@ export default function AvisoCookies() {
           type="button"
           onClick={() => decidir("aceito")}
           data-cursor="acao"
-          className="flex-1 whitespace-nowrap rounded-[10px] bg-branco px-4 py-2.5 text-[0.875rem] font-semibold text-tinta-950 transition-colors duration-300 hover:bg-ciano"
+          className="flex-1 whitespace-nowrap rounded-[10px] bg-branco px-4 py-2.5 text-[0.875rem] font-normal text-tinta-950 transition-colors duration-300 hover:bg-ciano tracking-[0.03em]"
         >
           Aceitar
         </button>
@@ -102,7 +113,7 @@ export default function AvisoCookies() {
           type="button"
           onClick={() => decidir("recusado")}
           data-cursor="acao"
-          className="flex-1 whitespace-nowrap rounded-[10px] border border-branco/22 px-4 py-2.5 text-[0.875rem] font-semibold text-branco transition-colors duration-300 hover:border-branco"
+          className="flex-1 whitespace-nowrap rounded-[10px] border border-branco/22 px-4 py-2.5 text-[0.875rem] font-normal text-branco transition-colors duration-300 hover:border-branco tracking-[0.03em]"
         >
           Recusar
         </button>

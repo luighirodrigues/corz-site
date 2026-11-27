@@ -3,7 +3,7 @@
  *
  * A empresa organiza tudo o que entrega em quatro domínios, e o site
  * segue exatamente esse recorte: Conectividade e Redes, Cloud e
- * Datacenter, Modern Workplace e Cibersegurança.
+ * Datacenter, TI e Produtividade e Cibersegurança.
  *
  * Três regras de escrita valem em todo este arquivo:
  *
@@ -74,7 +74,7 @@ export const solucoes: Solucao[] = [
     menu: "Conectividade & Redes",
     escopo: "Conectividade, WAN e rede interna das unidades",
     icone: "conectividade",
-    cor: "#00ADE7",
+    cor: "#6993E3",
     titulo: {
       antes: "A unidade ficou sem internet.",
       destaque: "Quem chama a operadora?",
@@ -287,7 +287,7 @@ export const solucoes: Solucao[] = [
     seo: {
       titulo: "Conectividade e redes corporativas para múltiplas unidades",
       descricao:
-        "Internet dedicada, SD-WAN, interligação de unidades, Wi-Fi corporativo, monitoramento de links 24 horas e auditoria de telecom, com um único responsável pela disponibilidade.",
+        "Internet dedicada, SD-WAN, interligação de unidades, Wi-Fi corporativo, monitoramento de links 24 horas e auditoria de telecom, com um único responsável.",
       termos: [
         "conectividade empresarial",
         "SD-WAN",
@@ -316,7 +316,7 @@ export const solucoes: Solucao[] = [
     promessa:
       "Ambientes gerenciados no provedor que você escolher, com tempo de retomada medido e não estimado.",
     chamada:
-      "Nuvem pública, privada, híbrida ou servidor dedicado. Com backup testado e plano de recuperação que já foi ensaiado.",
+      "Nuvem pública, privada, híbrida ou servidor dedicado. Com backup e plano de recuperação.",
     respostaCurta:
       "A CORZ hospeda e opera ambientes em nuvem pública, privada, híbrida, colocation e servidores dedicados. Faz a migração, dimensiona por uso medido, monitora disponibilidade e capacidade, mantém backup de servidores, endpoints, bancos e SaaS, e sustenta um plano de Disaster Recovery com RPO e RTO definidos por escrito.",
     dor: {
@@ -514,9 +514,9 @@ export const solucoes: Solucao[] = [
       },
     ],
     seo: {
-      titulo: "Cloud, datacenter e backup gerenciado para operações críticas",
+      titulo: "Cloud, datacenter e backup para operações críticas",
       descricao:
-        "Nuvem pública, privada e híbrida, colocation, servidores dedicados, backup de servidores e SaaS, Disaster Recovery com RPO e RTO definidos e otimização de custo com FinOps.",
+        "Nuvem pública, privada e híbrida, colocation, servidores dedicados, backup de servidores e SaaS, Disaster Recovery com RPO e RTO definidos e FinOps.",
       termos: [
         "cloud gerenciada",
         "colocation e servidor dedicado",
@@ -530,13 +530,13 @@ export const solucoes: Solucao[] = [
 
   // ---------------------------------------------------------------- 03
   {
-    slug: "modern-workplace",
+    slug: "ti-produtividade",
     indice: "03",
-    nome: "Modern Workplace",
-    menu: "Modern Workplace",
+    nome: "TI e Produtividade",
+    menu: "TI e Produtividade",
     escopo: "Sustentar usuários, dispositivos, colaboração e produtividade",
     icone: "workplace",
-    cor: "#2C3191",
+    cor: "#0C0A41",
     titulo: {
       antes: "Seu time perde horas por semana",
       destaque: "esperando o suporte.",
@@ -546,7 +546,7 @@ export const solucoes: Solucao[] = [
     chamada:
       "Service desk, gestão de dispositivos, e-mail, licenças, identidade e telefonia em nuvem. Tudo o que o usuário toca, cuidado por um time só.",
     respostaCurta:
-      "Modern Workplace é a frente da CORZ que sustenta o dia a dia de quem usa a tecnologia: service desk com primeira resposta em até 3 minutos, gestão de endpoints e ativos, manutenção preventiva, e-mail e ferramentas de colaboração, identidade e acesso como serviço, controle de licenças SaaS, PABX em nuvem com contact center e recursos de IA, e a rotina de entrada e saída de pessoas.",
+      "TI e Produtividade é a frente da CORZ que sustenta o dia a dia de quem usa a tecnologia: service desk com primeira resposta em até 3 minutos, gestão de endpoints e ativos, manutenção preventiva, e-mail e ferramentas de colaboração, identidade e acesso como serviço, controle de licenças SaaS, PABX em nuvem com contact center e recursos de IA, e a rotina de entrada e saída de pessoas.",
     dor: {
       titulo: "A TI vira uma fila de chamados que nunca anda",
       texto:
@@ -746,11 +746,11 @@ export const solucoes: Solucao[] = [
       },
     ],
     seo: {
-      titulo: "Modern Workplace: service desk, endpoints e produtividade",
+      titulo: "TI e Produtividade: service desk e gestão de endpoints",
       descricao:
         "Service desk com resposta em minutos, gestão de endpoints e ativos, manutenção preventiva, e-mail e colaboração, IDaaS, licenças SaaS e PABX em nuvem com IA.",
       termos: [
-        "modern workplace",
+        "TI e produtividade",
         "service desk terceirizado",
         "gestão de endpoints",
         "outsourcing de TI",
@@ -769,7 +769,7 @@ export const solucoes: Solucao[] = [
     menu: "Cibersegurança",
     escopo: "Proteger identidades, dispositivos, aplicações, dados e redes",
     icone: "seguranca",
-    cor: "#E20D50",
+    cor: "#B44A5C",
     titulo: {
       antes: "Cada unidade é",
       destaque: "uma porta de entrada.",
@@ -1000,9 +1000,9 @@ export const solucoes: Solucao[] = [
       },
     ],
     seo: {
-      titulo: "Cibersegurança gerenciada para empresas com múltiplas unidades",
+      titulo: "Cibersegurança gerenciada para múltiplas unidades",
       descricao:
-        "NGFW gerenciado, SASE, Anti-DDoS, EDR e XDR com MDR 24×7, MFA e ZTNA, proteção de e-mail, simulação de phishing, gestão de vulnerabilidades, pentest e resposta a incidentes.",
+        "NGFW gerenciado, SASE, Anti-DDoS, EDR e XDR com MDR 24×7, MFA e ZTNA, proteção de e-mail, gestão de vulnerabilidades, pentest e resposta a incidentes.",
       termos: [
         "cibersegurança gerenciada",
         "firewall gerenciado NGFW",
@@ -1052,7 +1052,7 @@ export const pilares: Pilar[] = [
       "Revisão periódica de arquitetura com a liderança",
       "Orçamento de infraestrutura projetado, sem surpresa no meio do ano",
     ],
-    cor: "#00ADE7",
+    cor: "#6993E3",
   },
   {
     chave: "tatica",
@@ -1083,6 +1083,6 @@ export const pilares: Pilar[] = [
       "Primeira resposta em até 3 minutos",
       "Relatório executivo de disponibilidade por unidade",
     ],
-    cor: "#89E20D",
+    cor: "#6993E3",
   },
 ];

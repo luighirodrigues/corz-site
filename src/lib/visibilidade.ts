@@ -1,7 +1,10 @@
 /**
  * Rotas fora do ar.
  *
- * Quatro áreas do site foram desligadas a pedido do cliente sem que o
+ * Em nov/2026 todas as áreas voltaram ao ar (blog, podcast, equipe e
+ * imprensa). O mecanismo fica para uso futuro.
+ *
+ * Quatro áreas do site chegaram a ser desligadas a pedido do cliente sem que o
  * trabalho feito nelas fosse descartado. As páginas, os componentes e o
  * conteúdo continuam no repositório, prontos para voltar: o que muda
  * aqui é a resposta que o servidor dá a quem pede esses endereços.
@@ -19,12 +22,8 @@
  * correspondente em `conteudo/site.ts`. Nada além disso.
  */
 
-export const ROTAS_OCULTAS = [
-  "/blog",
-  "/podcast",
-  "/sobre/equipe",
-  "/sobre/imprensa",
-] as const;
+/** Podcast suprimido do site em nov/2026, a pedido do cliente. */
+export const ROTAS_OCULTAS: readonly string[] = ["/podcast"];
 
 /** Verdadeiro para a própria rota e para tudo abaixo dela. */
 export function rotaOculta(caminho: string) {

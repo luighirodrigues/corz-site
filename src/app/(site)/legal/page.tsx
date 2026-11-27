@@ -71,13 +71,13 @@ export default function PaginaLegal() {
                   data-cursor="acao"
                   className="group flex h-full flex-col bg-papel-000 p-8 transition-colors duration-400 hover:bg-tinta-950"
                 >
-                  <h2 className="font-display text-[1.25rem] font-bold tracking-[-0.028em] text-tinta-900 transition-colors duration-400 group-hover:text-branco">
+                  <h2 className="font-display text-[1.25rem] font-bold tracking-[-0.02em] text-tinta-900 transition-colors duration-400 group-hover:text-branco">
                     {doc.titulo}
                   </h2>
                   <p className="mt-3 flex-1 text-[0.9375rem] leading-[1.62] text-tinta-900/65 transition-colors duration-400 group-hover:text-branco/55">
                     {doc.texto}
                   </p>
-                  <span className="mt-7 inline-flex items-center gap-2.5 text-[0.875rem] font-semibold text-[#1D4FD8] transition-colors duration-400 group-hover:text-ciano">
+                  <span className="mt-7 inline-flex items-center gap-2.5 text-[0.875rem] font-semibold text-[#3F39BD] transition-colors duration-400 group-hover:text-ciano">
                     Ler documento
                     <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1">
                       <path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square" />

@@ -35,22 +35,44 @@ services:
   site:
     build:
       context: .
-      args:
-        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:?defina NEXT_PUBLIC_SITE_URL no .env}
+      target: producao
+    env_file:
+      - path: .env
+        required: false
     restart: unless-stopped
     depends_on:
       banco:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-corz}:${POSTGRES_PASSWORD}@banco:5432/${POSTGRES_DB:-corz}
-      SESSAO_SEGREDO: ${SESSAO_SEGREDO:?defina SESSAO_SEGREDO no .env}
       CIFRA_SEGREDO: ${CIFRA_SEGREDO:?defina CIFRA_SEGREDO no .env}
       CRON_SEGREDO: ${CRON_SEGREDO:?defina CRON_SEGREDO no .env}
-      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
+      CORZ_AMBIENTE: ${CORZ_AMBIENTE:-homologacao}
+      CORZ_ORIGEM_SITE: ${CORZ_ORIGEM_SITE:-https://corz.com.br}
+      CORZ_ORIGEM_BIO: ${CORZ_ORIGEM_BIO:-https://bio.corz.com.br}
+      CORZ_ORIGEM_CARTOES: ${CORZ_ORIGEM_CARTOES:-https://me.corz.com.br}
+      CORZ_ORIGEM_LANDING: ${CORZ_ORIGEM_LANDING:-https://lp.corz.com.br}
       TZ: America/Sao_Paulo
     networks: [interna, externa]
+    volumes:
+      - midia_corz:/app/midia
+
+  operacoes:
+    profiles: [operacoes]
+    build:
+      context: .
+      target: operacoes
+    depends_on:
+      banco:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-corz}:${POSTGRES_PASSWORD}@banco:5432/${POSTGRES_DB:-corz}
+    networks: [interna]
+    volumes:
+      - midia_corz:/app/midia
 
   proxy:
+    profiles: [caddy]
     image: caddy:2-alpine
     restart: unless-stopped
     depends_on: [site]
@@ -63,8 +85,8 @@ services:
       - dados_caddy:/data
       - config_caddy:/config
     environment:
-      DOMINIO: ${DOMINIO:?defina DOMINIO no .env}
-      EMAIL_TLS: ${EMAIL_TLS:?defina EMAIL_TLS no .env}
+      DOMINIO: ${DOMINIO:-corz.com.br}
+      EMAIL_TLS: ${EMAIL_TLS:-ti@corz.com.br}
     networks: [externa]
 
   # Publicação de artigos agendados. Um laço simples em shell é mais
@@ -76,6 +98,7 @@ services:
     depends_on: [site]
     environment:
       CRON_SEGREDO: ${CRON_SEGREDO}
+      CORZ_ORIGEM_SITE: ${CORZ_ORIGEM_SITE:-https://corz.com.br}
     networks: [externa]
     # A chamada do curl precisa caber em uma linha só: no bloco YAML, uma
     # linha mais indentada preserva a quebra, e o shell trataria a segunda
@@ -83,10 +106,16 @@ services:
     entrypoint:
       - sh
       - -c
-      - 'while true; do sleep 300; curl -fsS -m 30 -H "Authorization: Bearer $$CRON_SEGREDO" http://site:3000/api/cron/publicar > /dev/null || true; done'
+      - |
+        host=$${CORZ_ORIGEM_SITE#*://}
+        while sleep 300; do
+          curl -fsS -m 60 -H "Host: $$host" -H "Authorization: Bearer $$CRON_SEGREDO" http://site:3000/api/cron/publicar || true
+          curl -fsS -m 180 -X POST -H "Host: $$host" -H "Authorization: Bearer $$CRON_SEGREDO" http://site:3000/api/cron/notificacoes || true
+        done
 
 volumes:
   dados_postgres:
+  midia_corz:
   dados_caddy:
   config_caddy:
 

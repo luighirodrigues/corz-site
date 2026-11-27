@@ -35,12 +35,11 @@ export function Rotulo({
   return (
     <span
       className={clsx(
-        "rotulo inline-flex items-center gap-2.5",
+        "inline-flex items-center font-sans text-[1rem] font-semibold",
         cores[cor],
         className
       )}
     >
-      <span aria-hidden className="h-px w-6 bg-current opacity-50" />
       {children}
     </span>
   );
@@ -83,13 +82,13 @@ export function Botao({
   const base = clsx(
     "group/botao relative inline-flex items-center justify-center gap-2.5",
     "overflow-hidden whitespace-nowrap rounded-[10px] px-6 py-3.5",
-    "font-sans text-[0.9375rem] font-semibold leading-none tracking-[-0.01em]",
+    "font-sans text-[0.9375rem] font-normal leading-none tracking-[0.03em]",
     "transition-colors duration-300 ease-[var(--ease-corz)]",
     "disabled:opacity-40 disabled:pointer-events-none"
   );
 
   const tipos = {
-    primario: "bg-[#1D4FD8] text-branco hover:bg-[#153bab]",
+    primario: "bg-[#3F39BD] text-branco hover:bg-[#322DA0]",
     secundario:
       "border border-petroleo/30 text-petroleo hover:border-petroleo hover:bg-petroleo hover:text-branco",
     fantasma:

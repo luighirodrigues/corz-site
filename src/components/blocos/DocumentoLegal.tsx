@@ -56,7 +56,7 @@ export default function DocumentoLegal({
                     </span>
                     <a
                       href={`#${s.id}`}
-                      className="text-[0.875rem] leading-snug text-tinta-900/62 transition-colors hover:text-[#1D4FD8]"
+                      className="text-[0.875rem] leading-snug text-tinta-900/62 transition-colors hover:text-[#3F39BD]"
                     >
                       {s.titulo}
                     </a>
@@ -75,7 +75,7 @@ export default function DocumentoLegal({
                     <li key={l.href}>
                       <Link
                         href={l.href}
-                        className="text-[0.8125rem] text-tinta-900/50 transition-colors hover:text-[#1D4FD8]"
+                        className="text-[0.8125rem] text-tinta-900/50 transition-colors hover:text-[#3F39BD]"
                       >
                         {l.rotulo} →
                       </Link>
@@ -91,7 +91,7 @@ export default function DocumentoLegal({
                   id={secao.id}
                   className={i > 0 ? "mt-12 scroll-mt-32" : "scroll-mt-32"}
                 >
-                  <h2 className="flex gap-4 font-display text-[1.25rem] font-bold leading-snug tracking-[-0.028em] text-tinta-900 sm:text-[1.5rem]">
+                  <h2 className="flex gap-4 font-display text-[1.25rem] font-bold leading-snug tracking-[-0.02em] text-tinta-900 sm:text-[1.5rem]">
                     <span className="mt-1 font-mono text-[0.6875rem] tabular-nums font-normal text-petroleo/35">
                       {String(i + 1).padStart(2, "0")}
                     </span>
@@ -130,7 +130,7 @@ export default function DocumentoLegal({
                   e-mail{" "}
                   <a
                     href={`mailto:${site.email}`}
-                    className="font-semibold text-[#1D4FD8]"
+                    className="font-semibold text-[#3F39BD]"
                   >
                     {site.email}
                   </a>{" "}

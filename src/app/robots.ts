@@ -1,5 +1,8 @@
 import type { MetadataRoute } from "next";
-import { abs, URL_BASE, INDEXAVEL } from "@/lib/seo";
+import { headers } from "next/headers";
+import { validarHost } from "@/lib/dominios";
+
+export const dynamic = "force-dynamic";
 
 /**
  * robots.txt
@@ -15,10 +18,30 @@ import { abs, URL_BASE, INDEXAVEL } from "@/lib/seo";
  * ClaudeBot, PerplexityBot e afins são liberados explicitamente — e o
  * /llms.txt existe para dar a eles um resumo estruturado.
  */
-export default function robots(): MetadataRoute.Robots {
-  if (!INDEXAVEL) {
+/*
+ * O painel e os downloads individuais ficam fora da busca pelo
+ * cabeçalho `noindex`. O catálogo público pode ser indexado.
+ * Permitir a leitura do cabeçalho parece o contrário do intuitivo,
+ * mas é a regra do próprio Google: endereço bloqueado no robots.txt não
+ * é visitado, então o buscador nunca lê o `noindex` e pode listar o
+ * endereço mesmo assim se alguém linkar para ele. Liberado o acesso, ele
+ * lê o aviso e tira a página do índice. O `noindex` vem em três lugares:
+ * cabeçalho X-Robots-Tag (proxy.ts), meta tag do layout
+ * do painel e meta tag da tela de login.
+ */
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  const host = validarHost((await headers()).get("host"));
+  if (!host?.indexavel) {
     return {
       rules: [{ userAgent: "*", disallow: "/" }],
+    };
+  }
+
+  if (host.dominio === "landing") {
+    return {
+      rules: [{ userAgent: "*", allow: "/", disallow: ["/api/"] }],
+      sitemap: `${host.origem}/sitemap.xml`,
+      host: host.origem,
     };
   }
 
@@ -27,7 +50,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/admin", "/admin/", "/api/"],
+        disallow: ["/api/"],
       },
       {
         userAgent: [
@@ -44,10 +67,10 @@ export default function robots(): MetadataRoute.Robots {
           "CCBot",
         ],
         allow: "/",
-        disallow: ["/admin", "/admin/", "/api/"],
+        disallow: ["/api/"],
       },
     ],
-    sitemap: abs("/sitemap.xml"),
-    host: URL_BASE,
+    sitemap: `${host.origem}/sitemap.xml`,
+    host: host.origem,
   };
 }

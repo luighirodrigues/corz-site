@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { NOME_COOKIE, INDEXAVEL } from "@/lib/constantes";
+import { imagemEstaticaInstitucional, indexavelNaRota, rotaDoDominio, sobPrefixo, validarHost } from "@/lib/dominios";
 
 /* ------------------------------------------------------------------
    Domínios de medição liberados na política de conteúdo.
@@ -17,9 +17,6 @@ const MEDICAO_SCRIPT = [
   "https://www.google-analytics.com",
   "https://connect.facebook.net",
   "https://snap.licdn.com",
-  // Microsoft Clarity, carregado por dentro do contêiner do GTM.
-  "https://www.clarity.ms",
-  "https://scripts.clarity.ms",
 ];
 
 const MEDICAO_CONEXAO = [
@@ -30,9 +27,6 @@ const MEDICAO_CONEXAO = [
   "https://www.googletagmanager.com",
   "https://connect.facebook.net",
   "https://px.ads.linkedin.com",
-  // Clarity envia os dados de sessão para subdomínios próprios e para o Bing.
-  "https://*.clarity.ms",
-  "https://c.bing.com",
 ];
 
 const MEDICAO_QUADRO = [
@@ -47,8 +41,7 @@ const MEDICAO_QUADRO = [
  * função, mesmo momento de execução — roda no servidor antes de a rota
  * ser resolvida.
  *
- * Duas responsabilidades, ambas baratas o bastante para rodar na borda:
- * cabeçalhos de segurança e a barreira de presença no /admin.
+ * Valida o domínio, resolve as rotas públicas e aplica cabeçalhos de segurança.
  *
  * ---------------------------------------------------------------
  * Sobre a política de scripts (CSP)
@@ -78,15 +71,34 @@ const MEDICAO_QUADRO = [
  */
 
 export function proxy(req: NextRequest) {
-  const caminho = req.nextUrl.pathname;
-  const admin = caminho.startsWith("/admin");
-  const desenvolvimento = process.env.NODE_ENV !== "production";
-
-  if (admin && caminho !== "/admin/login" && !req.cookies.get(NOME_COOKIE)) {
-    const destino = new URL("/admin/login", req.url);
-    destino.searchParams.set("proximo", caminho);
-    return NextResponse.redirect(destino);
+  const autoridade = req.headers.get("host");
+  const original = req.nextUrl.pathname;
+  // O otimizador do Next reentra no roteador com um GET sem cabeçalhos.
+  // Só imagens públicas dessas pastas podem passar nessa chamada interna.
+  if (autoridade === null && req.method === "GET" && imagemEstaticaInstitucional(original)) {
+    return NextResponse.next({ headers: { "X-Robots-Tag": "noindex, nofollow" } });
   }
+  const host = validarHost(autoridade);
+  const rejeitar = (status: number) => new NextResponse(null, {
+    status,
+    headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" },
+  });
+  if (!host || !autoridade) return rejeitar(421);
+
+  let caminho: string;
+  try {
+    caminho = decodeURIComponent(original.replace(/\/$/, "") || "/");
+  } catch {
+    return rejeitar(404);
+  }
+  const rota = rotaDoDominio(host, caminho, req.method);
+  if (rota.tipo === "negar") return rejeitar(host.dominio === "interno" && !host.siteLocal ? 421 : 404);
+  if (rota.tipo === "reescrever" && original.replace(/\/$/, "") !== caminho && original !== "/") {
+    return rejeitar(404);
+  }
+
+  const admin = host.dominio === "painel" || sobPrefixo(caminho, "/admin") || sobPrefixo(caminho, "/api/admin");
+  const desenvolvimento = process.env.NODE_ENV !== "production";
 
   const nonce = admin
     ? Buffer.from(crypto.randomUUID()).toString("base64")
@@ -111,24 +123,42 @@ export function proxy(req: NextRequest) {
     `base-uri 'self'`,
     `form-action 'self'`,
     `frame-ancestors 'none'`,
-    `upgrade-insecure-requests`,
+    ...(host.origem.startsWith("https:") ? ["upgrade-insecure-requests"] : []),
   ].join("; ");
 
   const cabecalhosDaRequisicao = new Headers(req.headers);
+  const origem = new URL(host.origem);
+  cabecalhosDaRequisicao.delete("forwarded");
+  cabecalhosDaRequisicao.delete("x-nonce");
+  cabecalhosDaRequisicao.delete("content-security-policy");
+  cabecalhosDaRequisicao.set("x-forwarded-host", autoridade.toLowerCase());
+  cabecalhosDaRequisicao.set("x-forwarded-proto", origem.protocol.slice(0, -1));
+  cabecalhosDaRequisicao.set("x-forwarded-port", origem.port || (origem.protocol === "https:" ? "443" : "80"));
   if (nonce) {
     cabecalhosDaRequisicao.set("x-nonce", nonce);
     // É esta linha que faz o Next carimbar o nonce nas próprias tags.
     cabecalhosDaRequisicao.set("Content-Security-Policy", csp);
   }
 
-  const resposta = NextResponse.next({
-    request: { headers: cabecalhosDaRequisicao },
-  });
+  const opcoes = { request: { headers: cabecalhosDaRequisicao } };
+  const destino = new URL(req.url);
+  let resposta: NextResponse;
+  if (rota.tipo === "redirecionar" || (original !== "/" && original.endsWith("/"))) {
+    const destinoPublico = new URL(host.origem);
+    destinoPublico.pathname = rota.tipo === "redirecionar" ? rota.destino : original.slice(0, -1);
+    destinoPublico.search = destino.search;
+    resposta = NextResponse.redirect(destinoPublico, 308);
+  } else if (rota.tipo === "reescrever") {
+    destino.pathname = rota.destino;
+    resposta = NextResponse.rewrite(destino, opcoes);
+  } else {
+    resposta = NextResponse.next(opcoes);
+  }
 
   resposta.headers.set("Content-Security-Policy", csp);
   resposta.headers.set("X-Content-Type-Options", "nosniff");
   resposta.headers.set("X-Frame-Options", "DENY");
-  resposta.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  resposta.headers.set("Referrer-Policy", admin ? "no-referrer" : "strict-origin-when-cross-origin");
   resposta.headers.set(
     "Permissions-Policy",
     "camera=(), microphone=(), geolocation=(), interest-cohort=(), payment=()"
@@ -144,14 +174,14 @@ export function proxy(req: NextRequest) {
   // Fora do domínio definitivo, nada é indexável — e o cabeçalho é a
   // garantia mais forte que existe: vale para toda resposta, inclusive
   // RSS, imagens e arquivos, onde uma meta tag de HTML não alcança.
-  if (!INDEXAVEL) {
+  if (!indexavelNaRota(host, caminho)) {
     resposta.headers.set(
       "X-Robots-Tag",
       "noindex, nofollow, noarchive, nosnippet, noimageindex"
     );
   }
 
-  if (!desenvolvimento) {
+  if (!desenvolvimento && origem.protocol === "https:") {
     resposta.headers.set(
       "Strict-Transport-Security",
       "max-age=63072000; includeSubDomains; preload"
@@ -171,8 +201,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    // Tudo, menos arquivos estáticos e otimização de imagem.
-    "/((?!_next/static|_next/image|favicon.ico|favicon-32.png|icone-192.png|icone-512.png|icone-maskable.png|apple-touch-icon.png|site.webmanifest|clientes/|marca/).*)",
-  ],
+  matcher: "/:caminho*",
 };

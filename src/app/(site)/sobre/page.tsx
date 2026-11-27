@@ -1,3 +1,4 @@
+import SelosParceiros from "@/components/blocos/SelosParceiros";
 import type { Metadata } from "next";
 import Link from "next/link";
 import CabecalhoPagina from "@/components/blocos/CabecalhoPagina";
@@ -30,7 +31,7 @@ export const revalidate = 86400;
 export const metadata: Metadata = metadados({
   titulo: "Sobre a CORZ: especialistas em infraestrutura crítica",
   descricao:
-    "Desde 2012, em Pelotas/RS, a CORZ cuida da TI de quem não pode parar. Conheça o posicionamento, a cultura e a história de quem responde pela continuidade de grandes redes do Sul do Brasil.",
+    "Desde 2012, em Pelotas/RS, a CORZ cuida da TI de quem não pode parar. Conheça a história e a cultura de quem responde pela continuidade de grandes redes do Sul.",
   caminho: "/sobre",
 });
 
@@ -119,7 +120,7 @@ export default function PaginaSobre() {
               >
                 <dt className="sr-only">{p.rotulo}</dt>
                 <dd>
-                  <span className="font-wide text-[1.875rem] font-bold leading-none tracking-[-0.03em] tabular-nums">
+                  <span className="font-wide text-[1.875rem] font-bold leading-none tracking-[-0.02em] tabular-nums">
                     {"prefixo" in p ? p.prefixo : ""}
                     {p.valor}
                     <span className="text-ciano">{p.sufixo}</span>
@@ -134,6 +135,8 @@ export default function PaginaSobre() {
         }
       />
 
+      <SelosParceiros />
+
       {/* Manifesto */}
       <section className="border-t border-petroleo/12 bg-papel-000 py-20 sm:py-28">
         <Envelope>
@@ -142,13 +145,13 @@ export default function PaginaSobre() {
               <Revelar>
                 <span
                   aria-hidden
-                  className="block h-[3px] w-16 rounded-full bg-[#1D4FD8]"
+                  className="block h-[3px] w-16 rounded-full bg-[#3F39BD]"
                 />
               </Revelar>
             </div>
             <div className="lg:col-span-8">
               <Revelar>
-                <p className="font-display text-[clamp(1.5rem,3.4vw,2.5rem)] font-bold leading-[1.14] tracking-[-0.036em] text-tinta-900">
+                <p className="font-display text-[clamp(1.5rem,3.4vw,2.5rem)] font-bold leading-[1.14] tracking-[-0.02em] text-tinta-900">
                   A maioria das empresas investe em crescimento. Poucas investem
                   em <Destaque>sustentação.</Destaque>
                 </p>
@@ -166,7 +169,7 @@ export default function PaginaSobre() {
                     pior forma possível: no sábado de pico, no fechamento do
                     mês, na véspera do feriado. Nunca em um dia calmo.
                   </p>
-                  <p className="font-display text-[1.25rem] font-semibold leading-snug tracking-[-0.025em] text-tinta-900">
+                  <p className="font-display text-[1.25rem] font-semibold leading-snug tracking-[-0.02em] text-tinta-900">
                     Empresas maduras se preparam para falhas. É exatamente isso
                     que a CORZ entrega.
                   </p>
@@ -178,10 +181,10 @@ export default function PaginaSobre() {
       </section>
 
       {/* Linha do tempo */}
-      <section className="sup-escura relative overflow-hidden bg-tinta-950 py-20 text-branco sm:py-28">
+      <section className="sup-escura gradiente-1 granulado relative overflow-hidden  py-20 text-branco sm:py-28">
                 <Envelope className="relative">
           <Revelar>
-            <h2 className="max-w-[20ch] font-display text-[clamp(1.75rem,3.6vw,2.75rem)] font-bold leading-[1.04] tracking-[-0.038em]">
+            <h2 className="max-w-[20ch] font-display text-[clamp(1.75rem,3.6vw,2.75rem)] font-bold leading-[1.12] tracking-[-0.02em]">
               Catorze anos de operação contínua.
             </h2>
             <p className="mt-5 max-w-[54ch] text-[1.0625rem] leading-[1.62] text-branco/55">
@@ -198,8 +201,7 @@ export default function PaginaSobre() {
       <section className="bg-papel-000 py-20 sm:py-28">
         <Envelope>
           <Revelar>
-            <Rotulo cor="petroleo">Cultura</Rotulo>
-            <h2 className="mt-6 max-w-[22ch] font-display text-[clamp(1.75rem,3.6vw,2.75rem)] font-bold leading-[1.04] tracking-[-0.038em] text-tinta-900">
+            <h2 className="max-w-[22ch] font-display text-[clamp(1.75rem,3.6vw,2.75rem)] font-bold leading-[1.12] tracking-[-0.02em] text-tinta-900">
               Quatro letras que definem como trabalhamos.
             </h2>
           </Revelar>
@@ -211,10 +213,10 @@ export default function PaginaSobre() {
                 atraso={i * 70}
                 className="rounded-[var(--radius-bloco)] border border-petroleo/12 bg-papel-050 p-8 transition-colors duration-300 hover:border-petroleo/25 hover:bg-papel-000"
               >
-                <span className="font-display text-[3.5rem] font-bold leading-none tracking-[-0.05em] text-petroleo/15">
+                <span className="font-display text-[3.5rem] font-bold leading-none tracking-[-0.02em] text-petroleo/15">
                   {valor.letra}
                 </span>
-                <h3 className="mt-4 font-display text-[1.25rem] font-bold tracking-[-0.028em] text-tinta-900">
+                <h3 className="mt-4 font-display text-[1.25rem] font-bold tracking-[-0.02em] text-tinta-900">
                   {valor.nome}
                 </h3>
                 <p className="mt-3 text-[0.9375rem] leading-[1.62] text-tinta-900/65">
@@ -227,19 +229,9 @@ export default function PaginaSobre() {
           <div className="mt-16 grid gap-4 sm:grid-cols-3">
             {visiveis([
               {
-                href: "/sobre/equipe",
-                titulo: "Nosso time",
-                texto: "Quem responde quando a operação para.",
-              },
-              {
                 href: "/sobre/carreiras",
                 titulo: "Trabalhe conosco",
                 texto: "Crescer com propósito, resolvendo problema real.",
-              },
-              {
-                href: "/sobre/imprensa",
-                titulo: "CORZ na mídia",
-                texto: "Material de imprensa, marca e contato para jornalistas.",
               },
               {
                 href: "/solucoes",
@@ -258,7 +250,7 @@ export default function PaginaSobre() {
                 data-cursor="acao"
                 className="group rounded-[var(--radius-bloco)] border border-petroleo/12 bg-papel-000 p-7 transition-all duration-400 ease-[var(--ease-corz)] hover:-translate-y-1 hover:border-tinta-950 hover:bg-tinta-950"
               >
-                <h3 className="font-display text-[1.125rem] font-semibold tracking-[-0.025em] text-tinta-900 transition-colors duration-300 group-hover:text-branco">
+                <h3 className="font-display text-[1.125rem] font-semibold tracking-[-0.02em] text-tinta-900 transition-colors duration-300 group-hover:text-branco">
                   {item.titulo}
                 </h3>
                 <p className="mt-2 text-[0.875rem] leading-relaxed text-tinta-900/60 transition-colors duration-300 group-hover:text-branco/55">

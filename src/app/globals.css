@@ -7,40 +7,53 @@
    ============================================================ */
 
 @theme {
-  /* ---- Cor de marca ---------------------------------------- */
+  /* ---- Paleta do brandbook CORZ ----------------------------
+     #07062C, #0C0A41, #313360, #3F39BD (destaque de texto e botão),
+     #6993E3, #E3A21A (detalhe raro, evitar). ---------------------
+     Os nomes antigos foram mantidos e apontam para as cores novas,
+     para o layout continuar idêntico. */
+  --color-noite: #07062c;
+  --color-marinho: #0c0a41;
+  --color-aco: #3f39bd;
+  --color-aco-escuro: #322da0;
+  --color-sinal: #6993e3;
+  --color-nevoa: #b6b8d9;
+  --color-gelo: #ececf5;
+  --color-tinta: #3a3a5c;
+  --color-linha: #dcdceb;
+  --color-ambar: #e3a21a;
+  --color-vinho: #b44a5c;
+
   --color-branco: #ffffff;
   --color-preto: #000000;
-  --color-petroleo: #00304d;
-  --color-indigo: #2c3191;
+  --color-petroleo: #0c0a41;
+  --color-indigo: #3f39bd;
   --color-violeta: #3f39bd;
-  --color-ciano: #00ade7;
+  --color-ciano: #6993e3;
 
-  /* ---- Semântica ------------------------------------------- */
-  --color-negativo: #e20d50;
-  --color-positivo: #89e20d;
-  --color-alerta: #ebad28;
+  --color-negativo: #b44a5c;
+  --color-positivo: #6993e3;
+  --color-alerta: #e3a21a;
 
-  /* ---- Tinta: escuros derivados do petróleo, nunca cinza puro */
-  --color-tinta-950: #00131f;
-  --color-tinta-900: #001c2e;
-  --color-tinta-850: #00243b;
-  --color-tinta-800: #00304d;
-  --color-tinta-700: #0a4767;
-  --color-tinta-600: #14607f;
+  --color-tinta-950: #07062c;
+  --color-tinta-900: #07062c;
+  --color-tinta-850: #0a0836;
+  --color-tinta-800: #0c0a41;
+  --color-tinta-700: #313360;
+  --color-tinta-600: #3f39bd;
 
-  /* ---- Papel: claros levemente frios ----------------------- */
   --color-papel-000: #ffffff;
-  --color-papel-050: #f6f8fa;
-  --color-papel-100: #eef2f5;
-  --color-papel-200: #dfe6ec;
-  --color-papel-300: #c4d0da;
-  --color-papel-400: #9aabb8;
+  --color-papel-050: #f5f5fa;
+  --color-papel-100: #ececf5;
+  --color-papel-200: #dcdceb;
+  --color-papel-300: #c6c7de;
+  --color-papel-400: #9a9cc4;
 
-  /* ---- Tipografia ------------------------------------------ */
-  --font-display: var(--fonte-display), "Bricolage Grotesque", sans-serif;
-  --font-sans: var(--fonte-corpo), "Manrope", system-ui, sans-serif;
-  --font-wide: var(--fonte-larga), "Archivo", sans-serif;
-  --font-mono: var(--fonte-mono), "JetBrains Mono", ui-monospace, monospace;
+  /* ---- Tipografia: LINE Seed JP (títulos) e Outfit (textos) */
+  --font-display: var(--fonte-display), "LINE Seed JP", sans-serif;
+  --font-sans: var(--fonte-corpo), "Outfit", system-ui, sans-serif;
+  --font-wide: var(--fonte-display), "LINE Seed JP", sans-serif;
+  --font-mono: var(--fonte-corpo), "Outfit", system-ui, sans-serif;
 
   /* ---- Movimento ------------------------------------------- */
   --ease-corz: cubic-bezier(0.22, 1, 0.36, 1);
@@ -644,6 +657,23 @@ html.lenis.lenis-stopped {
   margin-block: 2.6em;
 }
 
+.prosa-editor hr#material-download {
+  position: relative;
+  min-height: 2.25rem;
+  border: 1px dashed #6993e3;
+  border-radius: 6px;
+  background: #eeeff8;
+}
+
+.prosa-editor hr#material-download::after {
+  content: "Bloco de material";
+  position: absolute;
+  inset-inline-start: 0.75rem;
+  top: 0.35rem;
+  color: #313360;
+  font-size: 0.875rem;
+}
+
 .prosa figure, .prosa-editor figure { margin-inline: 0; }
 .prosa img, .prosa-editor img {
   width: 100%;
@@ -771,14 +801,14 @@ html.lenis.lenis-stopped {
   transition-timing-function: var(--ease-entrada);
 }
 
-[data-anima="sim"] .revelar[data-visivel="nao"][data-modo="subir"] {
+.revelar-desligado[data-modo="subir"] {
   opacity: 0;
   transform: translateY(14px);
 }
-[data-anima="sim"] .revelar[data-visivel="nao"][data-modo="surgir"] {
+.revelar-desligado[data-modo="surgir"] {
   opacity: 0;
 }
-[data-anima="sim"] .revelar[data-visivel="nao"][data-modo="fio"] {
+.revelar-desligado[data-modo="fio"] {
   clip-path: inset(0 100% 0 0);
 }
 
@@ -1035,3 +1065,123 @@ html.lenis.lenis-stopped {
   .mural-trilho { animation: none; }
   .mural-fita[aria-hidden="true"] { display: none; }
 }
+
+/* ============================================================
+   Foto da marca: metade direita das seções escuras, fundida ao
+   gradiente pela borda; nunca sob o texto. Some abaixo de 1024 px.
+   ============================================================ */
+.foto-marca { position: absolute; inset: 0 0 0 auto; width: 50%; z-index: 0; overflow: hidden; pointer-events: none; }
+.foto-marca img { width: 100%; height: 100%; object-fit: cover; object-position: var(--foco, 60% 35%); opacity: .9;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 35%), linear-gradient(to bottom, #000 72%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent 0%, #000 35%), linear-gradient(to bottom, #000 72%, transparent 100%);
+  mask-composite: intersect; }
+@media (max-width: 1023px) { .foto-marca { display: none; } }
+
+/* ============================================================
+   Gradientes da marca, vivos
+   A camada de luz (::before) é o próprio gradiente da pasta da marca,
+   ampliado e derivando devagar: desliza, gira poucos graus e respira,
+   em ciclos de 22 a 34 s. Por cima, um véu nas cores escuras do
+   brandbook (::after) deixa a seção majoritariamente escura e só os
+   feixes claros do gradiente atravessam.
+   ============================================================ */
+.gradiente-1, .gradiente-2, .gradiente-3, .gradiente-4 {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background-color: #07062c;
+}
+.gradiente-1::before, .gradiente-2::before, .gradiente-3::before, .gradiente-4::before {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  z-index: -2;
+  pointer-events: none;
+  background-size: cover;
+  background-position: center;
+  will-change: transform;
+}
+.gradiente-1::before { background-image: url(/gradientes/gradiente-1.webp); animation: luz-a 26s ease-in-out infinite alternate; }
+.gradiente-2::before { background-image: url(/gradientes/gradiente-2.webp); animation: luz-b 30s ease-in-out infinite alternate; }
+.gradiente-3::before { background-image: url(/gradientes/gradiente-3.webp); animation: luz-c 34s ease-in-out infinite alternate; }
+.gradiente-4::before { background-image: url(/gradientes/gradiente-4.webp); animation: luz-b 22s ease-in-out infinite alternate-reverse; }
+@media (max-width: 767px) {
+  .gradiente-1::before { background-image: url(/gradientes/gradiente-1-vertical.webp); }
+  .gradiente-2::before { background-image: url(/gradientes/gradiente-2-vertical.webp); }
+  .gradiente-3::before { background-image: url(/gradientes/gradiente-3-vertical.webp); }
+  .gradiente-4::before { background-image: url(/gradientes/gradiente-4-vertical.webp); }
+}
+
+/* Véu escuro: a maior parte da seção fica em #07062C / #0C0A41. */
+.gradiente-1::after, .gradiente-2::after, .gradiente-3::after, .gradiente-4::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgb(7 6 44 / .30) 0%, rgb(7 6 44 / .62) 45%, rgb(7 6 44 / .88) 100%),
+    linear-gradient(90deg, rgb(12 10 65 / .10) 0%, rgb(7 6 44 / .45) 100%);
+}
+/* Emenda: a seção termina exatamente no tom em que a seguinte começa. */
+.junta-baixo::after {
+  background:
+    linear-gradient(180deg, rgb(7 6 44 / .25) 0%, rgb(7 6 44 / .6) 55%, #07062c 100%),
+    linear-gradient(90deg, rgb(12 10 65 / .08) 0%, rgb(7 6 44 / .4) 100%);
+}
+.junta-topo::after {
+  background:
+    linear-gradient(180deg, #07062c 0%, rgb(7 6 44 / .82) 30%, rgb(7 6 44 / .62) 70%, rgb(7 6 44 / .78) 100%);
+}
+
+@keyframes luz-a {
+  0%   { transform: translate3d(-4%, -3%, 0) rotate(-2deg) scale(1.05); }
+  35%  { transform: translate3d(5%, 2%, 0) rotate(1.5deg) scale(1.14); }
+  70%  { transform: translate3d(2%, 6%, 0) rotate(3deg) scale(1.08); }
+  100% { transform: translate3d(-6%, 3%, 0) rotate(-1deg) scale(1.16); }
+}
+@keyframes luz-b {
+  0%   { transform: translate3d(5%, -4%, 0) rotate(2deg) scale(1.1); }
+  40%  { transform: translate3d(-4%, 3%, 0) rotate(-2deg) scale(1.04); }
+  75%  { transform: translate3d(-7%, -2%, 0) rotate(1deg) scale(1.15); }
+  100% { transform: translate3d(3%, 5%, 0) rotate(-3deg) scale(1.08); }
+}
+@keyframes luz-c {
+  0%   { transform: translate3d(-7%, -5%, 0) rotate(-3deg) scale(1.08); }
+  45%  { transform: translate3d(4%, 0, 0) rotate(1deg) scale(1.16); }
+  100% { transform: translate3d(8%, 5%, 0) rotate(4deg) scale(1.06); }
+}
+/* Com "reduzir movimento" ligado no sistema, a luz continua derivando,
+   três vezes mais devagar: é um movimento lento de fundo, sem saltos. */
+@media (prefers-reduced-motion: reduce) {
+  .gradiente-1::before, .gradiente-2::before, .gradiente-3::before, .gradiente-4::before { animation-duration: 90s !important; animation-iteration-count: infinite !important; }
+}
+
+/* ============================================================
+   Granulado suave no site inteiro
+   Ruído monocromático fixo sobre a página, sem capturar clique.
+   ============================================================ */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  pointer-events: none;
+  opacity: .055;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+.granulado { position: relative; }
+.foto-marca--suave img { opacity: .6; }
+
+/* Luz em WebGL (LuzMarca): entra suave sobre o gradiente em CSS. Nas
+   seções que a usam (.tem-luz), o véu escuro fica só nas emendas. */
+.luz-marca {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  z-index: -1; pointer-events: none; opacity: 0;
+  transition: opacity 1.4s ease;
+}
+.luz-marca[data-pronto="sim"] { opacity: 1; }
+.tem-luz::after { background: linear-gradient(180deg, transparent 65%, rgb(7 6 44 / .45) 100%); }
+.tem-luz.junta-baixo::after { background: linear-gradient(180deg, transparent 55%, #07062c 100%); }
+.tem-luz.junta-topo::after { background: linear-gradient(180deg, #07062c 0%, transparent 35%); }

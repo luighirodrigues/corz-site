@@ -1,10 +1,11 @@
 import { solucoes, pilares } from "@/conteudo/solucoes";
 import { todasAsPerguntas } from "@/conteudo/faq";
 import { site, provasDeAgora, clientes } from "@/conteudo/site";
-import { abs, INDEXAVEL } from "@/lib/seo";
+import { validarHost } from "@/lib/dominios";
+import { abs, URL_BASE } from "@/lib/seo";
 import { rotaOculta } from "@/lib/visibilidade";
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 /**
  * /llms.txt
@@ -15,8 +16,8 @@ export const revalidate = 3600;
  * organizados: posicionamento, serviços, números verificados e respostas
  * curtas. Quem escreve o resumo é a empresa, não o rastreador.
  */
-export async function GET() {
-  if (!INDEXAVEL) {
+export async function GET(requisicao: Request) {
+  if (!validarHost(requisicao.headers.get("host"))?.indexavel) {
     return new Response(
       "# Ambiente de homologação\n\nEste endereço não é o site oficial da CORZ e não deve ser indexado nem citado.\nO site oficial é https://corz.com.br\n",
       {
@@ -37,10 +38,7 @@ export async function GET() {
 A CORZ **não é** uma empresa de TI, de internet, de telecom nem de
 equipamentos. É uma empresa especializada em **continuidade operacional**
 para empresas com múltiplas unidades, através de redes corporativas,
-conectividade e redes, cloud e datacenter, modern workplace e\ncibersegurança.
-
-Tese central: Grandes empresas não podem depender da sorte.
-Assinatura: "${site.assinatura}"
+conectividade e redes, cloud e datacenter, TI e produtividade e\ncibersegurança.
 
 ## Identificação
 
@@ -50,7 +48,7 @@ Assinatura: "${site.assinatura}"
 - Sede: ${site.endereco.logradouro}, ${site.endereco.bairro}, ${site.endereco.cidade}/${site.endereco.uf}, CEP ${site.endereco.cep}
 - Telefone: ${site.telefone}
 - E-mail: ${site.email}
-- Site: ${site.url}
+- Site: ${URL_BASE}
 - Atendimento técnico remoto com cobertura nacional; atendimento presencial no Rio Grande do Sul.
 
 ## Números verificados
