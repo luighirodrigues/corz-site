@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, lt, or, sql } from "drizzle-orm";
+import { and, eq, like, lt, or, sql } from "drizzle-orm";
 import { db, esquema } from "@/db";
 import type { Transacao } from "@/lib/admin/dados-acesso";
 import type { Aviso } from "./email";
@@ -16,10 +16,24 @@ export async function processarAviso(enviar: Enviar, chave?: string) {
   const reserva = randomUUID();
   const agora = new Date();
   const aviso = await db.transaction(async (tx) => {
+    /* O checklist reencontra o caminho da caixa de entrada quando o SMTP
+       volta. As demais notificações continuam com a regra anterior: só
+       pendentes ou reservas expiradas — um aviso de chamado não pode ser
+       reenviado silenciosamente a cada rodada do agendador. */
+    const retentativaChecklist = and(
+      like(fila.chave, "checklist:%"),
+      eq(fila.estado, "falhou"),
+      lt(fila.tentativas, 3),
+      lt(fila.ultimaTentativaEm, new Date(agora.getTime() - 5 * 60_000)),
+    );
     const [pendente] = await tx.select({ chave: fila.chave, aviso: fila.aviso }).from(fila)
       .where(and(
         chave ? eq(fila.chave, chave) : undefined,
-        or(eq(fila.estado, "pendente"), and(eq(fila.estado, "processando"), lt(fila.reservaExpiraEm, agora))),
+        or(
+          eq(fila.estado, "pendente"),
+          and(eq(fila.estado, "processando"), lt(fila.reservaExpiraEm, agora)),
+          retentativaChecklist,
+        ),
       )).orderBy(fila.criadoEm).limit(1).for("update", { skipLocked: true });
     if (!pendente) return null;
     await tx.update(fila).set({

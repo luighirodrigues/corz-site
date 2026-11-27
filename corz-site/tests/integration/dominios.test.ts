@@ -7,7 +7,6 @@ import { createServer, type AddressInfo } from "node:net";
 import { resolve } from "node:path";
 import test, { type TestContext } from "node:test";
 import { setTimeout as esperar } from "node:timers/promises";
-import { PDF_CHECKLIST } from "../../src/lib/dominios";
 
 const executavel = resolve(".next/standalone/server.js");
 const semBuild = !existsSync(executavel);
@@ -182,11 +181,13 @@ test("promove o mesmo standalone entre homologação e produção", {
       assert.equal(noindex.test(String(llms.headers["x-robots-tag"] ?? "")), !indexa);
       assert.equal((await consultar(lp, "/llms.txt")).status, 404);
 
-      const pdf = await consultar(lp, PDF_CHECKLIST, { method: "HEAD" });
-      assert.equal(pdf.status, 200);
-      assert.match(pdf.headers["content-type"] ?? "", /^application\/pdf\b/);
-      assert.match(String(pdf.headers["x-robots-tag"] ?? ""), noindex);
-      assert.equal((await consultar(site, PDF_CHECKLIST)).status, 404);
+      /* O checklist agora só sai por e-mail: a URL antiga não pode mais
+         expor o arquivo em nenhum dos dois hosts. */
+      const pdfAntigo = "/checklist/corz-checklist-ciberseguranca.pdf";
+      const pdfLanding = await consultar(lp, pdfAntigo, { method: "HEAD" });
+      assert.equal(pdfLanding.status, 404);
+      assert.match(String(pdfLanding.headers["x-robots-tag"] ?? ""), noindex);
+      assert.equal((await consultar(site, pdfAntigo)).status, 404);
       const material = await consultar(site, "/materiais/corz-custo-da-hora-parada.pdf", { method: "HEAD" });
       assert.equal(material.status, 404);
       assert.match(String(material.headers["x-robots-tag"] ?? ""), noindex);

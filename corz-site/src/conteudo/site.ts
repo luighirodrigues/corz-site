@@ -8,7 +8,6 @@ export const site = {
   nome: "CORZ",
   nomeCompleto: "CORZ Tecnologia",
   razaoSocial: "CORZ Tecnologia Ltda",
-  assinatura: "Continuidade operacional unificada em um único parceiro.",
   descricao:
     "A CORZ mantém no ar a operação de empresas com múltiplas unidades: conectividade, redes, segurança e continuidade operacional monitoradas 24/7 de Pelotas/RS.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://corz.com.br",
@@ -98,7 +97,7 @@ export function provasDeAgora() {
     detalhe: "Agilidade no atendimento, sem fila preferencial",
   },
   {
-    valor: "4",
+    valor: "5",
     sufixo: " bi",
     prefixo: "+",
     rotulo: "de reais em operações protegidas",

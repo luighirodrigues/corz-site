@@ -58,7 +58,7 @@ test("o catálogo protege o PDF e libera o mesmo link após confirmar a captura 
     const [material] = await sql`select arquivo_id from materiais where slug = ${slug}`;
     expect((await request.get(`/api/midias/${material.arquivo_id}`)).status()).toBe(404);
     await expect(page.getByRole("heading", { name: /Materiais para quem cuida/ })).toBeVisible();
-    await page.locator("article").filter({ hasText: titulo }).getByRole("button", { name: "Baixar o PDF" }).click();
+    await page.locator("article").filter({ hasText: titulo }).getByRole("button", { name: "Receba o material" }).click();
     const janela = page.getByRole("dialog", { name: titulo });
     await expect(janela).toBeVisible();
 
@@ -67,7 +67,7 @@ test("o catálogo protege o PDF e libera o mesmo link após confirmar a captura 
     await janela.getByLabel("Empresa").fill("Empresa de Teste");
     await janela.getByLabel("Cargo").fill("Gerente de TI");
     await janela.getByLabel("Número de unidades").selectOption("6 a 20");
-    const enviar = janela.getByRole("button", { name: "Baixar o PDF" });
+    const enviar = janela.getByRole("button", { name: "Receba o material" });
     await enviar.click();
     await expect(janela.getByRole("alert")).toBeVisible();
     expect(chaves).toHaveLength(0);

@@ -18,6 +18,7 @@ export default function MaterialDownload({
 }) {
   const janela = useRef<HTMLDialogElement>(null);
   const idTitulo = useId();
+  const textoBotao = variante === "catalogo" ? "Baixar o PDF" : "Receba o material";
 
   function abrir() {
     janela.current?.showModal();
@@ -36,7 +37,7 @@ export default function MaterialDownload({
       )}
     >
       <IconeBaixar />
-      Baixar o PDF
+      {textoBotao}
     </button>
   );
 
@@ -106,7 +107,7 @@ export default function MaterialDownload({
               {material.titulo}
             </h2>
           </div>
-          <FormularioDownload material={material} />
+          <FormularioDownload material={material} textoBotao={textoBotao} />
         </div>
       </dialog>
     </>

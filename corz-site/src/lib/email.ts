@@ -1,4 +1,6 @@
 import "server-only";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import nodemailer, { type Transporter } from "nodemailer";
 import { site } from "@/conteudo/site";
 
@@ -76,6 +78,16 @@ const escapar = (v: string) =>
 
 export type Campo = { rotulo: string; valor: string | undefined | null; href?: string };
 
+/** Anexo que acompanha a aplicação, não a fila. */
+export const ANEXOS_ESTATICOS = {
+  "checklist-ciberseguranca": {
+    nome: "corz-checklist-ciberseguranca.pdf",
+    caminho: join("src", "conteudo", "anexos", "corz-checklist-ciberseguranca.pdf"),
+  },
+} as const;
+
+export type AnexoEstatico = keyof typeof ANEXOS_ESTATICOS;
+
 export type Aviso = {
   /** Para onde vai. Sem valor, cai no endereço institucional. */
   para?: string;
@@ -89,6 +101,12 @@ export type Aviso = {
   urgente?: boolean;
   /** Arquivos enviados junto (ex.: currículo da candidatura). */
   anexos?: { nome: string; conteudo: Buffer; tipo: string }[];
+  /**
+   * Identificador de um anexo versionado com a aplicação. Só o nome viaja
+   * na fila: os bytes são lidos do disco no momento do envio, para o
+   * PostgreSQL não guardar uma cópia do PDF a cada solicitação.
+   */
+  anexoEstatico?: AnexoEstatico;
 };
 
 function hrefValido(href?: string) {
@@ -170,6 +188,20 @@ export async function enviarAviso(aviso: Aviso): Promise<boolean> {
   const para = aviso.para || process.env.EMAIL_DESTINO || site.email;
 
   try {
+    const anexos = [...(aviso.anexos ?? [])];
+    if (aviso.anexoEstatico) {
+      const estatico = ANEXOS_ESTATICOS[aviso.anexoEstatico];
+      if (!estatico) throw new Error(`Anexo estático desconhecido: ${aviso.anexoEstatico}.`);
+      anexos.push({
+        nome: estatico.nome,
+        /* O `postbuild` copia o anexo para dentro do standalone; sem esta
+           marca o Turbopack rastreia o projeto inteiro para "garantir" o
+           arquivo dinâmico. */
+        conteudo: await readFile(join(/*turbopackIgnore: true*/ process.cwd(), estatico.caminho)),
+        tipo: "application/pdf",
+      });
+    }
+
     await obterTransporte().sendMail({
       from: cfg.de,
       to: para,
@@ -181,11 +213,13 @@ export async function enviarAviso(aviso: Aviso): Promise<boolean> {
       text: montarTexto(aviso),
       html: montarHtml(aviso),
       headers: { "X-Entity-Ref-ID": "corz-site" },
-      attachments: aviso.anexos?.map((a) => ({
-        filename: a.nome,
-        content: a.conteudo,
-        contentType: a.tipo,
-      })),
+      attachments: anexos.length
+        ? anexos.map((a) => ({
+            filename: a.nome,
+            content: a.conteudo,
+            contentType: a.tipo,
+          }))
+        : undefined,
     });
     return true;
   } catch (erro) {

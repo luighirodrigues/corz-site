@@ -40,8 +40,6 @@ equipamentos. É uma empresa especializada em **continuidade operacional**
 para empresas com múltiplas unidades, através de redes corporativas,
 conectividade e redes, cloud e datacenter, TI e produtividade e\ncibersegurança.
 
-Assinatura: "${site.assinatura}"
-
 ## Identificação
 
 - Razão social: ${site.razaoSocial}

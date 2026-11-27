@@ -1,11 +1,13 @@
 import { db, esquema } from "@/db";
 import { esquemaLead, esquemaLeadChecklist, esquemaLeadMaterial, errosDe } from "@/lib/validacao";
-import { gravarLeadChecklist, MATERIAL_CHECKLIST } from "@/lib/checklist";
+import { checklistAvisoChave, gravarLeadChecklist, MATERIAL_CHECKLIST } from "@/lib/checklist";
 import { gravarLeadMaterial } from "@/lib/materiais";
-import { PDF_CHECKLIST, validarHost } from "@/lib/dominios";
+import { validarHost } from "@/lib/dominios";
 import { ipDoCliente, limitar, respostaJson, mesmaOrigem } from "@/lib/requisicao";
 import { enviarAviso } from "@/lib/email";
+import { processarAviso } from "@/lib/notificacoes";
 import { z } from "zod";
+import { after } from "next/server";
 import { lerConfigSalesforce } from "@/lib/salesforce";
 
 export const runtime = "nodejs";
@@ -124,25 +126,32 @@ async function receber(req: Request, externa: boolean) {
     if (!salvo) {
       return respostaJson({ ok: false, erro: "Este envio já foi gravado com outros dados." }, 409);
     }
+
+    /* O envio ao visitante sai da fila persistida, não da resposta HTTP:
+       se o SMTP falhar, o agendador retoma a mesma chave. O aviso interno
+       é uma tarefa separada para uma falha de um não impedir o outro. */
+    after(async () => { await processarAviso(enviarAviso, checklistAvisoChave(salvo.id)); });
     if (salvo.novo) {
-      const config = await lerConfigSalesforce().catch(() => null);
-      await enviarAviso({
-        para: config?.destinatarios.length ? config.destinatarios.join(", ") : process.env.EMAIL_LEADS,
-        assunto: `[Site] ${MATERIAL_CHECKLIST.titulo}`,
-        titulo: MATERIAL_CHECKLIST.titulo,
-        resumo: "Novo lead da landing do checklist.",
-        responderPara: dados.email,
-        campos: [
-          { rotulo: "Nome", valor: dados.nome },
-          { rotulo: "Empresa", valor: dados.empresa },
-          { rotulo: "Cargo", valor: dados.cargo },
-          { rotulo: "Unidades", valor: dados.unidades },
-          { rotulo: "Telefone", valor: dados.telefone },
-          { rotulo: "Origem", valor: pagina },
-        ],
+      after(async () => {
+        const config = await lerConfigSalesforce().catch(() => null);
+        await enviarAviso({
+          para: config?.destinatarios.length ? config.destinatarios.join(", ") : process.env.EMAIL_LEADS,
+          assunto: `[Site] ${MATERIAL_CHECKLIST.titulo}`,
+          titulo: MATERIAL_CHECKLIST.titulo,
+          resumo: "Novo lead da landing do checklist.",
+          responderPara: dados.email,
+          campos: [
+            { rotulo: "Nome", valor: dados.nome },
+            { rotulo: "Empresa", valor: dados.empresa },
+            { rotulo: "Cargo", valor: dados.cargo },
+            { rotulo: "Unidades", valor: dados.unidades },
+            { rotulo: "Telefone", valor: dados.telefone },
+            { rotulo: "Origem", valor: pagina },
+          ],
+        });
       });
     }
-    return respostaJson({ ok: true, id: salvo.id, download: PDF_CHECKLIST }, salvo.novo ? 201 : 200);
+    return respostaJson({ ok: true, entrega: "email" }, 202);
   }
 
   if (corpo && typeof corpo === "object" && "origem" in corpo && corpo.origem === "MATERIAL") {

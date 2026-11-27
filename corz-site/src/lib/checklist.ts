@@ -2,12 +2,15 @@ import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";
 import { db, esquema } from "@/db";
+import { enfileirarAviso } from "./notificacoes";
 import type { esquemaLeadChecklist } from "./validacao";
 
 export const MATERIAL_CHECKLIST = {
   slug: "checklist-ciberseguranca",
   titulo: "Checklist de cibersegurança",
 } as const;
+
+export const checklistAvisoChave = (id: string) => `checklist:${id}`;
 
 export async function gravarLeadChecklist(
   dados: z.infer<typeof esquemaLeadChecklist>,
@@ -35,15 +38,39 @@ export async function gravarLeadChecklist(
     },
   };
   const resumoEnvio = createHash("sha256").update(JSON.stringify(registro)).digest("hex");
-  const [novo] = await db.insert(esquema.leads)
-    .values({ ...registro, chaveEnvio, resumoEnvio, aceiteEm: new Date(), ip })
-    .onConflictDoNothing({ target: esquema.leads.chaveEnvio })
-    .returning({ id: esquema.leads.id });
-  if (novo) return { ...novo, novo: true };
 
-  const [anterior] = await db.select({
-    id: esquema.leads.id,
-    resumoEnvio: esquema.leads.resumoEnvio,
-  }).from(esquema.leads).where(eq(esquema.leads.chaveEnvio, chaveEnvio));
-  return anterior?.resumoEnvio === resumoEnvio ? { id: anterior.id, novo: false } : null;
+  return db.transaction(async (tx) => {
+    const [novo] = await tx.insert(esquema.leads)
+      .values({ ...registro, chaveEnvio, resumoEnvio, aceiteEm: new Date(), ip })
+      .onConflictDoNothing({ target: esquema.leads.chaveEnvio })
+      .returning({ id: esquema.leads.id });
+
+    let lead: { id: string; novo: boolean };
+    if (novo) {
+      lead = { ...novo, novo: true };
+    } else {
+      const [anterior] = await tx.select({
+        id: esquema.leads.id,
+        resumoEnvio: esquema.leads.resumoEnvio,
+      }).from(esquema.leads).where(eq(esquema.leads.chaveEnvio, chaveEnvio));
+      if (anterior?.resumoEnvio !== resumoEnvio) return null;
+      lead = { id: anterior.id, novo: false };
+    }
+
+    /* A chave amarra o envio ao lead, não à requisição: o reenvio do
+       formulário e a passagem do agendador encontram a mesma linha. O
+       `onConflictDoNothing` preserva a mensagem original. */
+    await enfileirarAviso(tx, checklistAvisoChave(lead.id), {
+      para: dados.email,
+      assunto: "Seu checklist de cibersegurança CORZ",
+      titulo: "Seu checklist de cibersegurança CORZ",
+      resumo:
+        `Olá, ${dados.nome}! O checklist de cibersegurança CORZ para sua empresa está em anexo. ` +
+        "Use-o para avaliar as sete áreas que ajudam a proteger a sua operação. Equipe CORZ",
+      campos: [],
+      anexoEstatico: "checklist-ciberseguranca",
+    });
+
+    return lead;
+  });
 }

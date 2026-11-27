@@ -61,7 +61,7 @@ const metadadosBase: Metadata = {
         url: IMAGEM_CARTAO,
         width: 1200,
         height: 630,
-        alt: `${site.nomeCompleto}: ${site.assinatura}`,
+        alt: site.nomeCompleto,
         type: "image/jpeg",
       },
     ],

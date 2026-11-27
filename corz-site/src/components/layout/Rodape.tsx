@@ -3,7 +3,6 @@ import Link from "next/link";
 import Logo from "@/components/marca/Logo";
 import { rodape, site } from "@/conteudo/site";
 import { visiveis } from "@/lib/visibilidade";
-import { Rotulo } from "@/components/sistema/primitivos";
 
 const colunas = [
   { titulo: "Soluções", itens: visiveis(rodape.solucoes) },
@@ -17,17 +16,6 @@ export default function Rodape() {
   return (
     <footer className="sup-escura relative overflow-hidden gradiente-4 granulado junta-topo text-branco tem-luz">
       <LuzMarca variante={4} />
-      
-
-      {/* Assinatura de ponta a ponta da tela, numa linha. O tamanho sai
-          da largura do próprio bloco (cqw); "unificada" leva a tarja da
-          marca. */}
-      <div className="relative border-b border-branco/10 px-4 py-14 sm:px-6 sm:py-20 [container-type:inline-size]">
-        <p className="whitespace-nowrap text-center font-display text-[3.85cqw] font-extrabold uppercase leading-none tracking-[-0.02em]">
-          Continuidade operacional{" "}
-          <span className="inline-block bg-[#3F39BD] px-[0.18em] pb-[0.06em] pt-[0.1em]">unificada.</span>
-        </p>
-      </div>
 
       <div className="relative mx-auto w-full max-w-[84rem] px-5 sm:px-8">
         <div className="grid gap-12 py-14 md:grid-cols-12 md:gap-8">

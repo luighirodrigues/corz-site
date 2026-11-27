@@ -44,7 +44,7 @@ test("o editor publica sem material, posiciona o bloco vinculado e agenda outro 
     expect(publicado.status()).toBe(200);
     await page.goto(`/blog/${slug}`);
     await expect(page.getByRole("heading", { name: titulo })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Baixar o PDF" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Receba o material" })).toHaveCount(0);
 
     await mkdir(pasta, { recursive: true });
     await writeFile(caminho, pdf, { flag: "wx" });

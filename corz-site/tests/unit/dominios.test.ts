@@ -66,12 +66,15 @@ test("isola os caminhos internos e os recursos de cada host", () => {
     ["me.corz.com.br", "/joares/admin"],
     ["lp.corz.com.br", "/checklist"],
     ["lp.corz.com.br", "/solucoes/conectividade"],
+    ["lp.corz.com.br", "/checklist/corz-checklist-ciberseguranca.pdf"],
+    ["corz.com.br", "/checklist/corz-checklist-ciberseguranca.pdf"],
   ]) {
     assert.equal(requisitar(host, caminho).status, 404, `${host}${caminho}`);
   }
   assert.equal(requisitar("lp.corz.com.br", "/api/leads", "POST").status, 200);
   assert.equal(requisitar("lp.corz.com.br", "/api/leads").status, 404);
   assert.equal(requisitar("lp.corz.com.br", "/lp/assets/foto.jpg").status, 200);
+  assert.equal(requisitar("lp.corz.com.br", "/lp/capa-checklist.jpg").status, 200);
   assert.equal(requisitar("corz.com.br", "/solucoes/conectividade").status, 308);
   assert.equal(requisitar("lp.corz.com.br", "/solucoes/conectividade/").status, 404);
 });
@@ -85,7 +88,6 @@ test("aplica indexação em runtime por host e caminho", (t) => {
     ["me.corz.com.br", "/joares/qr.svg"],
     ["corz.com.br", "/admin/login"],
     ["corz.com.br", "/api/admin/usuarios"],
-    ["lp.corz.com.br", "/checklist/corz-checklist-ciberseguranca.pdf"],
   ]) {
     assert.match(requisitar(host, caminho).headers.get("x-robots-tag") ?? "", /\bnoindex\b/);
   }

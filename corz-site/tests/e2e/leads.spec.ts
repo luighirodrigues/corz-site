@@ -8,7 +8,9 @@ const origem = "http://lp.localhost:3015";
 const host = new URL(origem).host;
 const api = `${origem}/api/leads`;
 const arquivo = "corz-checklist-ciberseguranca.pdf";
-const pdf = `/checklist/${arquivo}`;
+const pdfAntigo = `/checklist/${arquivo}`;
+const pdfPrivado = `src/conteudo/anexos/${arquivo}`;
+const assunto = "Seu checklist de cibersegurança CORZ";
 
 test("a landing mantém a tarja do título dentro da coluna no celular e os fundos da referência", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 680 });
@@ -24,7 +26,7 @@ test("a landing mantém a tarja do título dentro da coluna no celular e os fund
   await expect(page.locator(".corz-landing section > canvas.luz-marca")).toHaveCount(2);
 });
 
-test("a landing libera o PDF após gravar o aceite e reaproveita a chave ao reenviar", async ({ page, request }) => {
+test("a landing confirma o envio por e-mail, preserva a chave e não baixa o PDF", async ({ page, request }) => {
   const sql = postgres(validarBancoDeTeste(process.env.CORZ_TESTE_DATABASE_URL), { max: 1 });
   const email = `checklist-${randomUUID()}@example.test`;
   const utm = { source: "newsletter", medium: "email", campaign: "checklist" };
@@ -46,10 +48,11 @@ test("a landing libera o PDF após gravar o aceite e reaproveita a chave ao reen
     await route.continue();
   });
 
+  let chaveAviso: string | undefined;
   try {
     await page.goto(destino.href);
-    const formulario = page.getByRole("form", { name: /Baixe o checklist/ });
-    const enviar = formulario.getByRole("button", { name: "Baixar o checklist em PDF" });
+    const formulario = page.getByRole("form", { name: /Receba o checklist de cibersegurança CORZ/ });
+    const enviar = formulario.getByRole("button", { name: "Receba o checklist" });
     const aceite = formulario.getByRole("checkbox");
     const unidades = formulario.getByLabel("Número de unidades");
     const campos = [
@@ -71,8 +74,8 @@ test("a landing libera o PDF após gravar o aceite e reaproveita a chave ao reen
     const falha = page.waitForResponse((resposta) => resposta.url() === api);
     await enviar.click();
     expect((await falha).status()).toBe(503);
-    await expect(formulario.getByRole("alert")).toContainText("Não foi possível confirmar o envio");
-    await expect(page.getByRole("link", { name: "Baixar o PDF de novo" })).toHaveCount(0);
+    await expect(formulario.getByRole("alert"))
+      .toContainText("Não foi possível registrar sua solicitação. Tente novamente em instantes.");
     for (const [campo, valor] of campos) await expect(campo).toHaveValue(valor);
     await expect(unidades).toHaveValue("6 a 20");
     await expect(aceite).toBeChecked();
@@ -81,18 +84,18 @@ test("a landing libera o PDF após gravar o aceite e reaproveita a chave ao reen
     expect(await sql`select id from leads where email = ${email}`).toHaveLength(0);
 
     const resposta = page.waitForResponse((recebida) => recebida.url() === api);
-    const baixar = page.waitForEvent("download");
     await enviar.click();
     const gravacao = await resposta;
-    expect(gravacao.status()).toBe(201);
+    expect(gravacao.status()).toBe(202);
     const confirmacao = await gravacao.json();
-    expect(confirmacao).toMatchObject({ ok: true, id: expect.any(String), download: pdf });
-    const download = await baixar;
-    expect(download.url()).toBe(`${origem}${pdf}`);
-    expect(download.suggestedFilename()).toBe(arquivo);
-    expect(await download.failure()).toBeNull();
-    await expect(page.getByRole("status").getByRole("heading", { name: "O download começou" })).toBeVisible();
-    expect(downloads).toEqual([`${origem}${pdf}`]);
+    expect(confirmacao).toEqual({ ok: true, entrega: "email" });
+
+    const status = page.getByRole("status");
+    await expect(status.getByRole("heading", { name: "Confira seu e-mail" })).toBeVisible();
+    await expect(status).toContainText(`vamos enviar o checklist para ${email}`);
+    await expect(status).toContainText("confira a pasta de spam");
+    await expect(page.getByRole("link", { name: /Baixar o PDF/ })).toHaveCount(0);
+    expect(downloads).toHaveLength(0);
     expect(chaves).toHaveLength(2);
     expect(chaves[0]).toMatch(/^[a-f0-9-]{36}$/);
     expect(chaves[1]).toBe(chaves[0]);
@@ -101,7 +104,7 @@ test("a landing libera o PDF após gravar o aceite e reaproveita a chave ao reen
       headers: { host, origin: origem, "idempotency-key": chaves[0]! },
       data: gravacao.request().postDataJSON(),
     });
-    expect(repeticao.status()).toBe(200);
+    expect(repeticao.status()).toBe(202);
     expect(await repeticao.json()).toEqual(confirmacao);
 
     const registros = await sql`
@@ -110,7 +113,6 @@ test("a landing libera o PDF após gravar o aceite e reaproveita a chave ao reen
     `;
     expect(registros).toHaveLength(1);
     expect(registros[0]).toMatchObject({
-      id: confirmacao.id,
       nome: "Pessoa de Teste",
       email,
       empresa: "Empresa de Teste",
@@ -124,8 +126,51 @@ test("a landing libera o PDF após gravar o aceite e reaproveita a chave ao reen
       aceite_em: expect.any(Date),
       chave_envio: chaves[0],
     });
+    const chaveNotificacao = `checklist:${registros[0]!.id}`;
+    chaveAviso = chaveNotificacao;
+
+    const mailpit = process.env.CORZ_TESTE_MAILPIT_URL;
+    if (mailpit) {
+      const origemMailpit = new URL(mailpit);
+      expect(origemMailpit.hostname).toBe("127.0.0.1");
+      await expect.poll(async () => {
+        const [aviso] = await sql`select estado from notificacoes where chave = ${chaveNotificacao}`;
+        return aviso?.estado;
+      }, { timeout: 15_000 }).toBe("enviado");
+
+      const busca = new URL("/api/v1/search", origemMailpit);
+      busca.searchParams.set("query", `to:${email}`);
+      const relatorio = await request.get(busca.href);
+      expect(relatorio.ok()).toBe(true);
+      const { messages } = await relatorio.json() as { messages: Array<{ ID: string; Subject: string }> };
+      expect(messages).toHaveLength(1);
+      expect(messages[0]?.Subject).toBe(assunto);
+
+      const mensagem = await request.get(new URL(`/api/v1/message/${messages[0]!.ID}`, origemMailpit).href);
+      expect(mensagem.ok()).toBe(true);
+      const detalhe = await mensagem.json() as {
+        Text: string;
+        Attachments: Array<{ PartID: string; FileName: string; ContentType: string }>;
+      };
+      expect(detalhe.Text).toContain("Olá, Pessoa de Teste!");
+      expect(detalhe.Attachments).toHaveLength(1);
+      expect(detalhe.Attachments[0]).toMatchObject({
+        FileName: arquivo,
+        ContentType: "application/pdf",
+      });
+
+      const parte = await request.get(new URL(
+        `/api/v1/message/${messages[0]!.ID}/part/${detalhe.Attachments[0]!.PartID}`,
+        origemMailpit,
+      ).href);
+      expect(parte.ok()).toBe(true);
+      const recebido = await parte.body();
+      expect(recebido.subarray(0, 5).toString()).toBe("%PDF-");
+      expect(recebido).toEqual(await readFile(pdfPrivado));
+    }
   } finally {
     try {
+      if (chaveAviso) await sql`delete from notificacoes where chave = ${chaveAviso}`;
       await sql`delete from leads where email = ${email}`;
     } finally {
       await sql.end();
@@ -133,12 +178,14 @@ test("a landing libera o PDF após gravar o aceite e reaproveita a chave ao reen
   }
 });
 
-test("o PDF direto é público e tem noindex", async ({ request }) => {
-  const resposta = await request.get(pdf, { headers: { host }, maxRedirects: 0 });
-  expect(resposta.status()).toBe(200);
-  expect(resposta.headers()["content-type"]).toMatch(/^application\/pdf\b/);
-  expect(resposta.headers()["x-robots-tag"]).toMatch(/\bnoindex\b/i);
-  expect(await resposta.body()).toEqual(await readFile(`public${pdf}`));
+test("o PDF antigo não é mais público na landing nem no site", async ({ request }) => {
+  for (const autoridade of [host, "corz.com.br"]) {
+    const resposta = await request.get(pdfAntigo, { headers: { host: autoridade }, maxRedirects: 0 });
+    expect(resposta.status(), autoridade).toBe(404);
+  }
+  const capa = await request.get("/lp/capa-checklist.jpg", { headers: { host }, maxRedirects: 0 });
+  expect(capa.status()).toBe(200);
+  expect(capa.headers()["content-type"]).toMatch(/^image\/jpeg\b/);
 });
 
 test("o formulário institucional registra o contato e sua campanha", async ({ page }) => {

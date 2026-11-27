@@ -1,6 +1,6 @@
 import LuzMarca from "@/components/sistema/LuzMarca";
 import Link from "next/link";
-import { Destaque, Envelope, Rotulo } from "@/components/sistema/primitivos";
+import { Destaque, Envelope } from "@/components/sistema/primitivos";
 import Image from "next/image";
 import Revelar from "@/components/sistema/Revelar";
 import { provasDeAgora } from "@/conteudo/site";
@@ -41,15 +41,14 @@ export default function Heroi() {
 
             <Revelar atraso={80}>
               <h1 className="max-w-[18ch] font-display text-[clamp(2.25rem,5vw,4.75rem)] font-bold leading-[1.1] tracking-[-0.02em] lg:max-w-none">
-                Continuidade operacional unificada em um{" "}
-                <Destaque>único parceiro.</Destaque>
+                A CORZ mantém no ar a operação de empresas com{" "}
+                <Destaque>múltiplas unidades.</Destaque>
               </h1>
             </Revelar>
 
             <Revelar atraso={160}>
               <p className="mt-7 max-w-[60ch] text-[1.0625rem] leading-[1.62] text-branco/75 sm:text-[1.1875rem]">
-                A CORZ mantém no ar a operação de empresas com múltiplas
-                unidades. Conectividade e redes, cloud e datacenter, TI e
+                Conectividade e redes, cloud e datacenter, TI e
                 produtividade e cibersegurança, monitorados 24 horas por dia, para
                 que a falha seja resolvida antes de virar prejuízo.
               </p>

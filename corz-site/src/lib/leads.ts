@@ -78,7 +78,7 @@ export async function expirarLeads() {
     const ids = expirados.map(({ id }) => id);
     await tx.delete(esquema.notificacoes).where(inArray(
       esquema.notificacoes.chave,
-      ids.flatMap((id) => [`material:${id}`, `material-equipe:${id}`]),
+      ids.flatMap((id) => [`material:${id}`, `material-equipe:${id}`, `checklist:${id}`]),
     ));
     const removidos = await tx.delete(leads).where(inArray(leads.id, ids)).returning({ id: leads.id });
     return removidos.length;

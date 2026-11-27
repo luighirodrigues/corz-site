@@ -14,7 +14,6 @@ type HostValido = {
 };
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
-export const PDF_CHECKLIST = "/checklist/corz-checklist-ciberseguranca.pdf";
 
 export function origensPublicas() {
   const configuradas = {
@@ -141,7 +140,7 @@ export function rotaDoDominio(host: HostValido, caminho: string, metodo: string)
 
   if (host.dominio === "landing") {
     if (caminho === "/api/leads" && metodo === "POST") return SEGUIR;
-    if (leitura && (caminho === PDF_CHECKLIST || caminho.startsWith("/lp/"))) return SEGUIR;
+    if (leitura && caminho.startsWith("/lp/")) return SEGUIR;
   }
   if (host.dominio === "bio" && leitura && RECURSO_BIO.test(caminho)) {
     return { tipo: "reescrever", destino: `/bio${caminho.slice("/bio-assets".length)}` };
@@ -163,7 +162,7 @@ export function rotaDoDominio(host: HostValido, caminho: string, metodo: string)
 }
 
 export function indexavelNaRota(host: HostValido | null, caminho: string) {
-  return !!host?.indexavel && caminho !== PDF_CHECKLIST &&
+  return !!host?.indexavel &&
     !caminho.startsWith("/materiais/") &&
     !["/admin", "/api/admin", "/api/materiais"].some((prefixo) => sobPrefixo(caminho, prefixo));
 }

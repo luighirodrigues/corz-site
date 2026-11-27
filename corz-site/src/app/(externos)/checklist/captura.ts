@@ -1,4 +1,3 @@
-const PDF = "/checklist/corz-checklist-ciberseguranca.pdf";
 const utms = ["source", "medium", "campaign", "term", "content"] as const;
 
 export type CamposChecklist = {
@@ -12,12 +11,14 @@ export type CamposChecklist = {
 };
 
 type ResultadoChecklist =
-  | { download: typeof PDF; erro?: never }
-  | { download?: never; erro: string };
+  | { entrega: "email"; erro?: never }
+  | { entrega?: never; erro: string };
 
 const falha = {
-  erro: "Não foi possível confirmar o envio. Tente novamente para baixar o checklist.",
+  erro: "Não foi possível registrar sua solicitação. Tente novamente em instantes.",
 };
+
+const limitePadrao = "Muitos envios seguidos. Tente novamente em alguns minutos.";
 
 export async function enviarChecklist(
   campos: CamposChecklist,
@@ -52,16 +53,21 @@ export async function enviarChecklist(
       return { erro: "Revise os dados do formulário e tente novamente." };
     }
 
-    if (!resposta.ok) return falha;
-    const confirmacao: { ok?: unknown; id?: unknown; download?: unknown } | null =
-      await resposta.json();
-    if (
-      confirmacao?.ok === true &&
-      typeof confirmacao.id === "string" &&
-      confirmacao.id.trim() &&
-      confirmacao.download === PDF
-    ) {
-      return { download: PDF };
+    if (resposta.status === 429) {
+      const corpo: unknown = await resposta.json().catch(() => null);
+      const erro = corpo && typeof corpo === "object" && "erro" in corpo &&
+        typeof corpo.erro === "string" && corpo.erro.trim()
+        ? corpo.erro
+        : limitePadrao;
+      return { erro };
+    }
+
+    if (resposta.status !== 202) return falha;
+
+    const confirmacao: { ok?: unknown; entrega?: unknown } | null =
+      await resposta.json().catch(() => null);
+    if (confirmacao?.ok === true && confirmacao.entrega === "email") {
+      return { entrega: "email" };
     }
   } catch {
     return falha;

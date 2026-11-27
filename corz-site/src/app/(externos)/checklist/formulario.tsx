@@ -1,33 +1,25 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { enviarChecklist, type CamposChecklist } from "./captura";
 import { IconeDownload } from "./icone-download";
 
 const obrigatorios = ["nome", "email", "empresa", "cargo", "unidades", "aceite"] as const;
 const emailValido = /^\S+@\S+\.\S+$/;
 const unidades = ["1 a 5", "6 a 20", "21 a 50", "51 a 200", "Mais de 200"];
-const nomeDoArquivo = "corz-checklist-ciberseguranca.pdf";
 
 export function FormularioChecklist() {
   const chave = useRef<string | null>(null);
+  const impressao = useRef<string | null>(null);
   const enviando = useRef(false);
-  const linkDownload = useRef<HTMLAnchorElement>(null);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
   const [invalidos, setInvalidos] = useState<readonly string[]>([]);
-  const [download, setDownload] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (download) {
-      linkDownload.current?.focus();
-      linkDownload.current?.click();
-    }
-  }, [download]);
+  const [confirmacao, setConfirmacao] = useState<{ email: string } | null>(null);
 
   async function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    if (enviando.current || download) return;
+    if (enviando.current || confirmacao) return;
 
     const formulario = evento.currentTarget;
     const dados = new FormData(formulario);
@@ -49,7 +41,7 @@ export function FormularioChecklist() {
     setInvalidos(camposInvalidos);
 
     if (camposInvalidos.length) {
-      setErro("Preencha os campos marcados para liberar o download do PDF.");
+      setErro("Preencha os campos marcados para receber o checklist.");
       formulario.querySelector<HTMLElement>(`[name="${camposInvalidos[0]}"]`)?.focus();
       return;
     }
@@ -59,10 +51,17 @@ export function FormularioChecklist() {
     setOcupado(true);
 
     try {
-      chave.current ??= crypto.randomUUID();
+      /* Mesmos dados, mesma chave: um reenvio depois de resposta perdida
+         não vira outro lead. Corrigir qualquer campo gera outra chave. */
+      const identificacao = JSON.stringify(campos);
+      if (impressao.current !== identificacao || !chave.current) {
+        chave.current = crypto.randomUUID();
+        impressao.current = identificacao;
+      }
+
       const resultado = await enviarChecklist(campos, new URL(window.location.href), chave.current);
-      if (resultado.download) {
-        setDownload(resultado.download);
+      if (resultado.entrega === "email") {
+        setConfirmacao({ email: campos.email });
         const janela = window as Window & { dataLayer?: Array<Record<string, string>> };
         janela.dataLayer?.push({ event: "gerar_lead", formulario: "lp-checklist" });
       } else {
@@ -74,7 +73,7 @@ export function FormularioChecklist() {
     }
   }
 
-  if (download) {
+  if (confirmacao) {
     return (
       <div className="cartao-form">
         <div data-etapa="ok" role="status">
@@ -83,12 +82,12 @@ export function FormularioChecklist() {
               <path d="M5 12.5l4.5 4.5L19 7.5" />
             </svg>
           </div>
-          <h2>O download começou</h2>
-          <p className="form-sub">Se o arquivo não abriu, baixe por aqui.</p>
-          <a className="botao" href={download} download={nomeDoArquivo} ref={linkDownload}>
-            <IconeDownload />
-            <span>Baixar o PDF de novo</span>
-          </a>
+          <h2>Confira seu e-mail</h2>
+          <p className="form-sub">
+            Recebemos sua solicitação e vamos enviar o checklist para{" "}
+            <strong>{confirmacao.email}</strong>. Se não encontrar a mensagem em alguns minutos,
+            confira a pasta de spam.
+          </p>
           <div className="ok-proximo">
             <p className="ok-titulo">Quer ajuda para fechar as lacunas?</p>
             <p>A CORZ faz um diagnóstico gratuito da rede, da nuvem e da segurança das suas unidades.</p>
@@ -146,7 +145,7 @@ export function FormularioChecklist() {
         <p className="erro" role="alert" hidden={!erro}>{erro}</p>
         <button className="botao botao-cheio" type="submit" disabled={ocupado}>
           <IconeDownload />
-          <span>{ocupado ? "Liberando o PDF…" : "Baixar o checklist em PDF"}</span>
+          <span>{ocupado ? "Enviando solicitação…" : "Receba o checklist"}</span>
         </button>
       </form>
     </div>

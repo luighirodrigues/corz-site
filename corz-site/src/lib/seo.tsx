@@ -136,7 +136,6 @@ export function organizacao() {
     },
     image: abs("/marca/corz-simbolo.png"),
     description: site.descricao,
-    slogan: site.assinatura,
     foundingDate: site.fundacao,
     taxID: site.cnpj,
     telephone: site.telefoneE164,

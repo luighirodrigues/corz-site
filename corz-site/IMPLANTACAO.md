@@ -77,8 +77,36 @@ No EasyPanel, agende os dois endpoints no host institucional a cada cinco minuto
 | `GET /api/cron/publicar` | Publica artigos agendados e atualiza a vitrine |
 | `POST /api/cron/notificacoes` | Processa a fila SMTP, retoma pendências de currículos, aplica retenção e processa os leads do Salesforce |
 
+### Checklist por e-mail
+
+A landing de `lp.corz.com.br` grava o lead e a notificação de envio na mesma transação. O PDF não é mais servido por URL pública: fica em `src/conteudo/anexos/corz-checklist-ciberseguranca.pdf`, entra no standalone pelo `postbuild` no mesmo caminho relativo e é lido pelo servidor com `readFile` no momento do envio. A URL antiga `/checklist/corz-checklist-ciberseguranca.pdf` responde 404 na landing e no site; a capa continua em `public/lp/capa-checklist.jpg`.
+
+O envio usa o mesmo SMTP dos demais avisos:
+
+```sh
+SMTP_HOST=smtp.seuprovedor.com.br
+SMTP_PORT=587
+SMTP_USUARIO=nao-responda@corz.com.br
+SMTP_SENHA=
+SMTP_DE="CORZ Site <nao-responda@corz.com.br>"
+```
+
+A confirmação na tela significa que a notificação foi registrada na fila. O estado `enviado` em `notificacoes` significa que o SMTP aceitou a mensagem; a entrega na caixa de entrada ainda depende do servidor do destinatário. O agendador existente chama `POST /api/cron/notificacoes` a cada cinco minutos. Além das pendências comuns, ele retoma somente notificações com chave `checklist:<id-do-lead>` em estado `falhou`, com menos de três tentativas e última tentativa há pelo menos cinco minutos. As regras de retentativa das demais notificações não mudaram.
+
+Depois de três falhas, a notificação fica terminal. Corrigido o SMTP, um operador com acesso ao banco reabre a linha sem zerar o contador de tentativas:
+
+```sql
+UPDATE notificacoes
+SET estado = 'pendente'
+WHERE chave = 'checklist:<id-do-lead>'
+  AND estado = 'falhou'
+RETURNING chave;
+```
+
+O `RETURNING chave` confirma que a linha foi reaberta; o agendador faz a próxima tentativa na execução seguinte. Localize o `id-do-lead` em `leads` pelo e-mail informado. A chave é exatamente `checklist:` seguido do id do lead.
+
 ## Backup, restauração e publicação
 
 Mantenha backups do PostgreSQL, do volume de mídia, do diretório privado SFTP e das chaves de configuração que permitem ler os dados. Em homologação, restaure os três armazenamentos do mesmo ponto da operação. Confira um material privado com o link temporário e um currículo com a referência SFTP original. Simule o retorno com uma imagem anterior compatível com o esquema. Quando o esquema exigir retorno, restaure em conjunto os três armazenamentos e a imagem correspondente.
 
-Homologue em HTTPS com os seis cargos, incluindo teste SMTP com os avisos de candidatura ligados e desligados, Salesforce, download do checklist e PDF direto com `X-Robots-Tag: noindex`. Após aceite, DNS, TLS e segredos confirmados, promova uma única imagem web. Verifique saúde, sessão, publicação, formulários, bio, cartões e currículos no ambiente publicado.
+Homologue em HTTPS com os seis cargos, incluindo teste SMTP com os avisos de candidatura ligados e desligados, Salesforce e o checklist recebido como anexo em uma caixa autorizada. Confirme que a URL antiga do PDF responde 404 e que o PDF anexado abre normalmente. Após aceite, DNS, TLS e segredos confirmados, promova uma única imagem web. Verifique saúde, sessão, publicação, formulários, bio, cartões e currículos no ambiente publicado.

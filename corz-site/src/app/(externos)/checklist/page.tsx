@@ -9,7 +9,7 @@ import "./landing.css";
 
 const url = `${origemOficial("landing")}/`;
 const titulo = "Checklist de cibersegurança CORZ para empresas (PDF gratuito)";
-const descricao = "Faça o download do checklist de cibersegurança CORZ para empresas e avalie as sete áreas que mantêm a sua operação de pé.";
+const descricao = "Receba o checklist de cibersegurança CORZ para sua empresa e avalie as sete áreas que mantêm a sua operação de pé.";
 const descricaoCompartilhamento = "Avalie as sete áreas que mantêm a operação da sua empresa de pé.";
 const imagem = new URL("/lp/compartilhar.jpg", url).href;
 
@@ -70,7 +70,7 @@ function ChamadaDownload({ clara = false, pequena = false }: { clara?: boolean; 
   return (
     <a className={`botao${clara ? " botao-claro" : ""}${pequena ? " botao-pequeno" : ""}`} href="#download">
       {!pequena && <IconeDownload />}
-      <span>Baixar o checklist</span>
+      <span>Receba o checklist</span>
     </a>
   );
 }
@@ -95,7 +95,7 @@ export default function PaginaChecklist() {
             <img src="/lp/fotos/teclado-seguranca.webp" alt="" width={1800} height={1009} fetchPriority="high" />
           </div>
           <div className="envelope">
-            <h1>Faça o download do checklist de <Destaque>cibersegurança CORZ</Destaque> para empresas.</h1>
+            <h1>Receba o checklist de <Destaque>cibersegurança CORZ</Destaque> para sua empresa.</h1>
             <p className="hero-sub">Um ataque, um vazamento de dados ou um backup que não volta param a empresa do mesmo jeito. Avalie as sete áreas que decidem se a sua operação continua de pé.</p>
             <div className="acoes"><ChamadaDownload clara /></div>
           </div>
@@ -169,7 +169,7 @@ export default function PaginaChecklist() {
           </div>
           <div className="envelope download-grade">
             <div>
-              <h2 className="titulo-final" id="form-titulo">Baixe o checklist de cibersegurança CORZ.</h2>
+              <h2 className="titulo-final" id="form-titulo">Receba o checklist de cibersegurança CORZ para sua empresa.</h2>
               <p className="texto-final">Seus dados ficam com a CORZ e não são compartilhados com terceiros.</p>
             </div>
             <FormularioChecklist />
