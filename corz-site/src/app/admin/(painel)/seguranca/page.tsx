@@ -44,7 +44,7 @@ export default async function Seguranca({
       <section className={CARTAO}>
         <h2 className="font-display text-xl font-bold">Política de acesso e retenção</h2>
         <p className="text-sm text-[#535678]">A autenticação em duas etapas é obrigatória para todos os cargos.</p>
-        <FormularioGestao destino={DESTINO} rotulo="Salvar política" numeros={CAMPOS.map(({ nome }) => nome)} filhos={
+        <FormularioGestao destino={DESTINO} rotulo="Salvar política" numeros={CAMPOS.map(({ nome }) => nome)} exigirTotp filhos={
           <div className="grid gap-3 sm:grid-cols-2">
             {CAMPOS.map(({ nome, rotulo, min, max }) => (
               <label className="grid gap-1 text-sm" key={nome}>

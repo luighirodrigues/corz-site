@@ -35,7 +35,8 @@ async function emitirToken(transacao: Transacao, usuarioId: string, tipo: Tipo) 
 
 async function enviarLink(email: string, tipo: Tipo, token: string) {
   const convite = tipo === "convite";
-  const url = new URL(convite ? "/admin/convite" : "/admin/recuperar?modo=redefinir", origensPublicas().site.origin);
+  const origens = origensPublicas();
+  const url = new URL(convite ? "/admin/convite" : "/admin/recuperar?modo=redefinir", (origens.painel ?? origens.site).origin);
   url.hash = new URLSearchParams({ token }).toString();
   const titulo = convite ? "Convite para o painel CORZ" : "Redefinição de senha do painel CORZ";
   return enviarAviso({
@@ -85,7 +86,7 @@ export async function convidarConta(dados: { nome: string; email: string; cargo:
 
 export async function solicitarRecuperacao(email: string, ip: string) {
   const resultado = await db.transaction(async (transacao) => {
-    if (await limiteDeAcesso(transacao, "recuperacao", email, ip)) return { bloqueado: true } as const;
+    if ((await limiteDeAcesso(transacao, "recuperacao", email, ip)).bloqueado) return { bloqueado: true } as const;
     const [usuario] = await transacao.select().from(usuarios).where(eq(usuarios.email, email)).for("update");
     // Solicitações aceitas entram na janela, inclusive para endereços inexistentes.
     await registrarTentativa(transacao, "recuperacao", email, ip);
@@ -106,7 +107,7 @@ export async function resgatarToken(tipo: Tipo, token: string, senha: string, ip
   const chaveTentativa = `resgate:${tokenHash}`;
 
   return db.transaction(async (transacao) => {
-    if (await limiteDeAcesso(transacao, "resgatar", chaveTentativa, ip)) return "bloqueado";
+    if ((await limiteDeAcesso(transacao, "resgatar", chaveTentativa, ip)).bloqueado) return "bloqueado";
     const agora = new Date();
     const filtro = and(eq(tokens.tokenHash, tokenHash), eq(tokens.tipo, tipo), gt(tokens.expiraEm, agora));
     const [candidato] = await transacao.select({ usuarioId: tokens.usuarioId }).from(tokens).where(filtro);

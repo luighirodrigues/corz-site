@@ -91,7 +91,10 @@ const REGRAS: sanitizeHtml.IOptions = {
     iframe: ["src", "title", "allow", "allowfullscreen", "loading"],
     th: ["colspan", "rowspan", "scope"],
     td: ["colspan", "rowspan"],
-    "*": ["id"],
+    h2: ["id"],
+    h3: ["id"],
+    h4: ["id"],
+    hr: ["id"],
   },
   allowedSchemes: ["https", "mailto", "tel"],
   allowedSchemesByTag: { img: ["https", "data"] },
@@ -116,6 +119,10 @@ const REGRAS: sanitizeHtml.IOptions = {
             : {}),
         },
       };
+    },
+    hr: (nomeTag, atributos) => {
+      const attribs: sanitizeHtml.Attributes = atributos.id === "material-download" ? { id: "material-download" } : {};
+      return { tagName: nomeTag, attribs };
     },
     img: (nomeTag, atributos) => ({
       tagName: nomeTag,

@@ -1,7 +1,10 @@
 ﻿import { eq } from "drizzle-orm";
+import { after } from "next/server";
+import { setTimeout as esperar } from "node:timers/promises";
 import { db, esquema } from "@/db";
 import { esquemaLogin } from "@/lib/validacao";
-import { respostaJson } from "@/lib/requisicao";
+import { enviarAviso } from "@/lib/email";
+import { limitar, respostaJson } from "@/lib/requisicao";
 import {
   auditar,
   conferirCsrf,
@@ -31,7 +34,8 @@ export async function POST(req: Request) {
   const { email, senha } = analise.data;
   const cliente = await credenciaisSessao();
   const resultado = await db.transaction(async (transacao) => {
-    if (await limiteDeAcesso(transacao, "login", email, cliente.ip)) return { status: 429 } as const;
+    const limite = await limiteDeAcesso(transacao, "login", email, cliente.ip);
+    if (limite.bloqueado) return { status: 429 } as const;
 
     const [usuario] = await transacao.select().from(esquema.usuarios)
       .where(eq(esquema.usuarios.email, email)).for("update");
@@ -40,17 +44,32 @@ export async function POST(req: Request) {
     await registrarTentativa(transacao, "login", email, cliente.ip, autorizado);
     if (!usuario || !autorizado) {
       await registrarAuditoria({ acao: "falha_login", entidade: "sessao", ip: cliente.ip }, transacao);
-      return { status: 401 } as const;
+      const alertar = Boolean(usuario?.ativo && limite.falhasEmail + 1 >= limite.limiteEmail);
+      return { status: 401, atrasoMs: limite.atrasoMs, alertar } as const;
     }
 
     const sessao = await criarSessao(transacao, usuario.id, cliente);
-    return { status: 200, sessao, configurar2fa: !usuario.doisFatores } as const;
+    return { status: 200, sessao, configurar2fa: !usuario.doisFatores, atrasoMs: limite.atrasoMs } as const;
   });
 
   if (resultado.status === 429) {
     return bloqueioAcesso();
   }
-  if (resultado.status === 401) return respostaJson({ ok: false, erro: FALHA }, 401);
+  if (resultado.atrasoMs > 0) await esperar(resultado.atrasoMs);
+  if (resultado.status === 401) {
+    if (resultado.alertar && limitar(`alerta-login:${email}`, { limite: 1, janelaMs: 60 * 60_000 }).permitido) {
+      after(async () => {
+        await enviarAviso({
+          para: email,
+          assunto: "[CORZ Painel] Tentativas de login sem sucesso",
+          titulo: "Aviso de segurança do painel",
+          resumo: "Foram registradas várias tentativas incorretas de acesso à sua conta. Se não foi você, revise sua senha e as sessões ativas.",
+          campos: [{ rotulo: "IP de origem da última tentativa", valor: cliente.ip }],
+        });
+      });
+    }
+    return respostaJson({ ok: false, erro: FALHA }, 401);
+  }
   await gravarCookiesSessao(resultado.sessao);
   return respostaJson({ ok: true, precisa2fa: true, configurar2fa: resultado.configurar2fa });
 }

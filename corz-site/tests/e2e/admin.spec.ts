@@ -2,10 +2,10 @@
 import { randomUUID } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import type { APIRequestContext } from "@playwright/test";
-import { generate } from "otplib";
+import { generate, generateSecret } from "otplib";
 import postgres from "postgres";
 import { hash } from "@node-rs/argon2";
-import { digerir, tokenAleatorio } from "../../src/lib/cifra";
+import { cifrar, digerir, tokenAleatorio } from "../../src/lib/cifra";
 import { validarBancoDeTeste } from "../integration/banco-teste";
 
 async function csrf(request: APIRequestContext) {
@@ -20,10 +20,11 @@ async function configurar2fa(request: APIRequestContext) {
   expect(inicio.status()).toBe(200);
   const { segredo } = await inicio.json();
   expect(segredo).toEqual(expect.any(String));
-  return request.post("/api/admin/2fa", {
+  const resposta = await request.post("/api/admin/2fa", {
     data: { acao: "confirmar", codigo: await generate({ secret: segredo }) },
     headers: { "x-corz-csrf": await csrf(request) },
   });
+  return { resposta, segredo: segredo as string };
 }
 
 async function linkDoEmail(mailpit: string, email: string, caminho: string) {
@@ -54,7 +55,7 @@ test("senha por si só não abre o painel e o segundo fator não pode ser desati
     expect((await request.get("/admin", { maxRedirects: 0 })).status()).toBe(307);
     const semCsrf = await request.post("/api/admin/2fa", { data: { acao: "iniciar" } });
     expect(semCsrf.status()).toBe(403);
-    const finalizar = await configurar2fa(request);
+    const { resposta: finalizar } = await configurar2fa(request);
     expect(await finalizar.json()).toMatchObject({ ok: true, codigos: expect.arrayContaining([expect.any(String)]) });
     expect(await csrf(request)).not.toBe("");
     expect((await request.get("/admin")).status()).toBe(200);
@@ -149,7 +150,7 @@ test("admin criado pelo CLI entra, revoga sessão e recupera a senha com auditor
     expect(desativar.stderr).toContain("administrador ativo");
 
     expect((await request.post("/api/admin/sessao", { data: { email, senha } })).status()).toBe(200);
-    const configuracao = await configurar2fa(request);
+    const { resposta: configuracao, segredo } = await configurar2fa(request);
     expect(configuracao.status()).toBe(200);
     const { codigos } = await configuracao.json();
     expect((await request.get("/admin")).status()).toBe(200);
@@ -172,8 +173,9 @@ test("admin criado pelo CLI entra, revoga sessão e recupera a senha com auditor
     expect(await auditoria.text()).toContain(outra.id);
 
     if (mailpit) {
+      const codigoConvite = await generate({ secret: segredo, epoch: Math.floor(Date.now() / 1000) + 30 });
       const convite = await request.post("/api/admin/acesso/usuarios", {
-        data: { nome: "Convidada por SMTP", email: emailConvidado, cargo: "gerente" },
+        data: { nome: "Convidada por SMTP", email: emailConvidado, cargo: "gerente", codigo: codigoConvite },
         headers: { "x-corz-csrf": await csrf(request) },
       });
       expect(convite.status()).toBe(200);
@@ -302,6 +304,86 @@ test("a agência lê leads sem exportar e suporte vê apenas a sua operação", 
     for (const contexto of contextos) await contexto.dispose();
     for (const id of ids) await sql`delete from usuarios where id = ${id}`;
     await sql`delete from leads where id = ${idLead}`;
+    await sql.end();
+  }
+});
+
+test("tentativas de login de outros IPs não travam o acesso do usuário legítimo", async ({ request }) => {
+  const sql = postgres(validarBancoDeTeste(process.env.CORZ_TESTE_DATABASE_URL), { max: 1 });
+  const id = randomUUID();
+  const email = `distribuido-${id}@example.com`;
+  const senha = "Senha correta para teste 2026!";
+  try {
+    await sql`insert into usuarios (id, nome, email, senha_hash, cargo_painel) values (${id}, 'Distribuído', ${email}, ${await hash(senha)}, 'suporte')`;
+    for (let i = 1; i <= 5; i++) {
+      const falha = await request.post("/api/admin/sessao", {
+        data: { email, senha: "Senha errada no teste 2026!" },
+        headers: { "x-forwarded-for": `198.51.100.${i}` },
+      });
+      expect(falha.status()).toBe(401);
+    }
+    const legitimo = await request.post("/api/admin/sessao", {
+      data: { email, senha },
+      headers: { "x-forwarded-for": "198.51.100.250" },
+    });
+    expect(legitimo.status()).toBe(200);
+  } finally {
+    await sql`delete from logs_auditoria where acao = 'falha_login' and ip like '198.51.100.%'`;
+    await sql`delete from usuarios where id = ${id}`;
+    await sql`delete from tentativas_login where email = ${email}`;
+    await sql.end();
+  }
+});
+
+test("ações sensíveis exigem TOTP inédito e exportações registram auditoria", async ({ playwright, baseURL }) => {
+  const sql = postgres(validarBancoDeTeste(process.env.CORZ_TESTE_DATABASE_URL), { max: 1 });
+  const id = randomUUID();
+  const email = `totp-sensivel-${id}@example.com`;
+  const token = tokenAleatorio();
+  const tokenCsrf = tokenAleatorio(24);
+  const anteriorCifra = process.env.CIFRA_SEGREDO;
+  process.env.CIFRA_SEGREDO = Buffer.alloc(32, 7).toString("base64");
+  const segredo = generateSecret();
+  const contexto = await playwright.request.newContext({
+    baseURL,
+    extraHTTPHeaders: { Cookie: `corz_sessao=${token}; corz_csrf=${tokenCsrf}`, "X-Corz-CSRF": tokenCsrf },
+  });
+  try {
+    await sql`insert into usuarios (id, nome, email, senha_hash, cargo_painel, dois_fatores, segredo_2fa)
+      values (${id}, 'Admin TOTP', ${email}, 'fixture', 'admin', true, ${cifrar(segredo)})`;
+    await sql`insert into sessoes (id, usuario_id, token_hash, csrf_hash, confirmada_em, expira_em)
+      values (${randomUUID()}, ${id}, ${digerir(token)}, ${digerir(tokenCsrf)}, now(), now() + interval '1 hour')`;
+
+    expect((await contexto.post("/api/admin/leads/exportar", { data: { q: "", origem: "" } })).status()).toBe(422);
+
+    const codigo = await generate({ secret: segredo });
+    const exportacao = await contexto.post("/api/admin/leads/exportar", { data: { q: "", origem: "", codigo } });
+    expect(exportacao.status()).toBe(200);
+    expect(exportacao.headers()["content-type"]).toContain("text/csv");
+
+    expect((await contexto.post("/api/admin/leads/exportar", { data: { q: "", origem: "", codigo } })).status()).toBe(422);
+
+    const auditoriaCsv = await contexto.get("/api/admin/seguranca/auditoria");
+    expect(auditoriaCsv.status()).toBe(200);
+
+    const eventos = await sql`select acao from logs_auditoria where usuario_id = ${id}`;
+    expect(eventos.map((e) => e.acao)).toEqual(expect.arrayContaining([
+      "exportar_leads", "exportar_auditoria", "falha_2fa_sensivel",
+    ]));
+    const tentativas = await sql`select sucesso from tentativas_login where email = ${email} and tipo = '2fa' order by criado_em`;
+    expect(tentativas.map((tentativa) => tentativa.sucesso)).toEqual([true, false]);
+
+    await sql`insert into tentativas_login (id, tipo, email, ip, sucesso)
+      select gen_random_uuid(), tipo, email, ip, false from tentativas_login cross join generate_series(1, 20)
+      where email = ${email} and tipo = '2fa' and not sucesso`;
+    expect((await contexto.post("/api/admin/leads/exportar", { data: { q: "", origem: "", codigo } })).status()).toBe(429);
+  } finally {
+    if (anteriorCifra === undefined) delete process.env.CIFRA_SEGREDO;
+    else process.env.CIFRA_SEGREDO = anteriorCifra;
+    await contexto.dispose();
+    await sql`delete from logs_auditoria where usuario_id = ${id}`;
+    await sql`delete from tentativas_login where email = ${email}`;
+    await sql`delete from usuarios where id = ${id}`;
     await sql.end();
   }
 });

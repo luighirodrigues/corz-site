@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import { generate, generateSecret } from "otplib";
 import postgres from "postgres";
+import { cifrar } from "../../src/lib/cifra";
 
 const portaSftp = process.env.CORZ_TESTE_SFTP_PORTA;
 const mailpit = process.env.CORZ_TESTE_MAILPIT_URL;
@@ -24,8 +26,14 @@ test("armazena currículo privado, controla o acesso e avisa o RH quando habilit
     const token = randomUUID();
     const csrf = Buffer.from(randomUUID()).toString("base64url").slice(0, 32);
     const hash = (valor: string) => createHash("sha256").update(valor).digest("hex");
+    const anteriorCifra = process.env.CIFRA_SEGREDO;
+    process.env.CIFRA_SEGREDO = Buffer.alloc(32, 7).toString("base64");
+    const segredo = generateSecret();
+    const segredoCifrado = cifrar(segredo);
+    if (anteriorCifra === undefined) delete process.env.CIFRA_SEGREDO;
+    else process.env.CIFRA_SEGREDO = anteriorCifra;
     await sql`insert into usuarios (id,nome,email,senha_hash,cargo_painel,dois_fatores,segredo_2fa)
-      values (${id}, 'Conta de teste', ${`${id}@example.test`}, 'fixture', ${cargo}, true, 'fixture')`;
+      values (${id}, 'Conta de teste', ${`${id}@example.test`}, 'fixture', ${cargo}, true, ${segredoCifrado})`;
     contas.push(id);
     await sql`insert into sessoes (id,usuario_id,token_hash,csrf_hash,confirmada_em,expira_em)
       values (${randomUUID()}, ${id}, ${hash(token)}, ${hash(csrf)}, now(), now() + interval '1 hour')`;
@@ -34,7 +42,7 @@ test("armazena currículo privado, controla o acesso e avisa o RH quando habilit
       extraHTTPHeaders: { Cookie: `corz_sessao=${token}; corz_csrf=${csrf}`, "X-Corz-CSRF": csrf },
     });
     contextos.push(contexto);
-    return contexto;
+    return Object.assign(contexto, { segredo });
   }
 
   function enviar(submissao: string) {
@@ -54,10 +62,10 @@ test("armazena currículo privado, controla o acesso e avisa o RH quando habilit
     const admin = await sessao("admin");
     const outroAdmin = await sessao("admin");
     const suporte = await sessao("suporte");
-    const configurar = (ativo: boolean) => admin.post("/api/admin/integracoes/candidaturas", {
-      data: { ativo, rh: destinoRh, outros: [outroDestino] },
+    const configurar = async (ator: typeof admin, ativo: boolean) => ator.post("/api/admin/integracoes/candidaturas", {
+      data: { ativo, rh: destinoRh, outros: [outroDestino], codigo: await generate({ secret: ator.segredo }) },
     });
-    expect((await configurar(false)).status()).toBe(200);
+    expect((await configurar(admin, false)).status()).toBe(200);
     const primeiro = await enviar(chave);
     expect(primeiro.status()).toBe(200);
     const { id } = await primeiro.json() as { id: string };
@@ -81,7 +89,7 @@ test("armazena currículo privado, controla o acesso e avisa o RH quando habilit
     expect((await admin.delete(`/api/admin/curriculos/${id}`)).status()).toBe(200);
     expect((await admin.get(url)).status()).toBe(404);
 
-    expect((await configurar(true)).status()).toBe(200);
+    expect((await configurar(outroAdmin, true)).status()).toBe(200);
     const segundo = await enviar(chaveComAviso);
     expect(segundo.status()).toBe(200);
     const { id: avisado } = await segundo.json() as { id: string };

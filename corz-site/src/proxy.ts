@@ -97,7 +97,7 @@ export function proxy(req: NextRequest) {
     return rejeitar(404);
   }
 
-  const admin = sobPrefixo(caminho, "/admin") || sobPrefixo(caminho, "/api/admin");
+  const admin = host.dominio === "painel" || sobPrefixo(caminho, "/admin") || sobPrefixo(caminho, "/api/admin");
   const desenvolvimento = process.env.NODE_ENV !== "production";
 
   const nonce = admin

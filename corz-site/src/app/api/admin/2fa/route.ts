@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   const dados = analise.data;
   const cliente = await credenciaisSessao();
   const resultado = await db.transaction(async (transacao) => {
-    if (dados.acao === "confirmar" && await limiteDeAcesso(transacao, "2fa", pendente.email, cliente.ip)) {
+    if (dados.acao === "confirmar" && (await limiteDeAcesso(transacao, "2fa", pendente.email, cliente.ip)).bloqueado) {
       return { status: 429, erro: "Muitas tentativas. Aguarde 15 minutos." } as const;
     }
 

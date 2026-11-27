@@ -6,14 +6,27 @@ const ORIGENS_OFICIAIS = {
 } as const;
 
 type Dominio = keyof typeof ORIGENS_OFICIAIS;
+type DominioPublico = Dominio | "painel";
 type HostValido = {
-  dominio: Dominio | "interno";
+  dominio: DominioPublico | "interno";
   origem: string;
   indexavel: boolean;
   siteLocal?: boolean;
 };
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+function validarUrlOrigem(bruta: string, nome: string) {
+  const origem = new URL(bruta);
+  if (
+    !["https:", "http:"].includes(origem.protocol) ||
+    origem.username || origem.password || origem.pathname !== "/" ||
+    origem.search || origem.hash || LOOPBACK.has(origem.hostname)
+  ) {
+    throw new Error(`A origem de ${nome} deve ser uma URL HTTP(S) pública sem caminho.`);
+  }
+  return origem;
+}
 
 export function origensPublicas() {
   const configuradas = {
@@ -25,21 +38,20 @@ export function origensPublicas() {
 
   const entradas = Object.entries(ORIGENS_OFICIAIS).map(([chave, padrao]) => {
     const dominio = chave as Dominio;
-    const origem = new URL(configuradas[dominio] || padrao);
-    if (
-      !["https:", "http:"].includes(origem.protocol) ||
-      origem.username || origem.password || origem.pathname !== "/" ||
-      origem.search || origem.hash || LOOPBACK.has(origem.hostname)
-    ) {
-      throw new Error(`A origem de ${dominio} deve ser uma URL HTTP(S) pública sem caminho.`);
-    }
-    return [dominio, origem] as const;
+    return [dominio, validarUrlOrigem(configuradas[dominio] || padrao, dominio)] as const;
   });
 
-  if (new Set(entradas.map(([, origem]) => origem.host)).size !== entradas.length) {
+  const painelBruto = process.env.CORZ_ORIGEM_PAINEL?.trim();
+  const painel = painelBruto ? validarUrlOrigem(painelBruto, "painel") : undefined;
+  const todas = painel ? [...entradas, ["painel", painel] as const] : entradas;
+
+  if (new Set(todas.map(([, origem]) => origem.host)).size !== todas.length) {
     throw new Error("Configure um host distinto para cada domínio CORZ.");
   }
-  return Object.fromEntries(entradas) as Record<Dominio, URL>;
+  return {
+    ...(Object.fromEntries(entradas) as Record<Dominio, URL>),
+    painel,
+  };
 }
 
 function ambiente() {
@@ -70,7 +82,21 @@ export function validarHost(host: string | null): HostValido | null {
   }
 
   const origens = origensPublicas();
+  if (origens.painel) {
+    const portaPadrao = origens.painel.protocol === "https:" ? 443 : 80;
+    if (
+      autoridade === origens.painel.host ||
+      (!origens.painel.port && autoridade === `${origens.painel.host}:${portaPadrao}`)
+    ) {
+      return {
+        dominio: "painel",
+        origem: origens.painel.origin,
+        indexavel: false,
+      };
+    }
+  }
   for (const [chave, origem] of Object.entries(origens)) {
+    if (chave === "painel" || !origem) continue;
     const dominio = chave as Dominio;
     const oficial = origem.origin === ORIGENS_OFICIAIS[dominio];
     const portaPadrao = origem.protocol === "https:" ? 443 : 80;
@@ -130,9 +156,29 @@ export function rotaDoDominio(host: HostValido, caminho: string, metodo: string)
   const leitura = metodo === "GET" || metodo === "HEAD";
   if (host.dominio === "interno" && caminho === "/api/saude" && leitura) return SEGUIR;
 
+  if (host.dominio === "painel") {
+    if (caminho === "/") return { tipo: "redirecionar", destino: "/admin" };
+    if (sobPrefixo(caminho, "/admin") || sobPrefixo(caminho, "/api/admin")) return SEGUIR;
+    if (
+      leitura && (
+        caminho === "/robots.txt" ||
+        sobPrefixo(caminho, "/api/midias") ||
+        caminho.startsWith("/_next/static/") ||
+        caminho.startsWith("/_next/image") ||
+        caminho.startsWith("/marca/") ||
+        caminho.startsWith("/fotos/") ||
+        INFRA_RECURSOS.includes(caminho)
+      )
+    ) return SEGUIR;
+    return NEGAR;
+  }
+
   const institucional = host.dominio === "site" || host.siteLocal;
   if (institucional) {
     if (INTERNOS.some((prefixo) => sobPrefixo(caminho, prefixo))) return NEGAR;
+    if (host.dominio === "site" && process.env.CORZ_ORIGEM_PAINEL?.trim() && (sobPrefixo(caminho, "/admin") || sobPrefixo(caminho, "/api/admin"))) {
+      return NEGAR;
+    }
     const destino = REDIRECIONAMENTOS_INSTITUCIONAIS.get(caminho);
     return destino ? { tipo: "redirecionar", destino } : SEGUIR;
   }

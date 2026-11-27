@@ -6,9 +6,10 @@
 /** Lê o token CSRF gravado junto com a sessão. */
 export function csrf() {
   if (typeof document === "undefined") return "";
-  const encontrado = document.cookie
-    .split("; ")
-    .find((c) => c.startsWith("corz_csrf="));
+  const pares = document.cookie.split("; ");
+  const encontrado =
+    pares.find((c) => c.startsWith("__Host-corz_csrf=")) ??
+    pares.find((c) => c.startsWith("corz_csrf="));
   return encontrado ? decodeURIComponent(encontrado.split("=")[1]!) : "";
 }
 

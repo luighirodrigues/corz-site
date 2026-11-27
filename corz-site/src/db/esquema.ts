@@ -412,6 +412,7 @@ export const leads = pgTable(
   },
   (t) => [
     index("leads_data_idx").on(t.criadoEm),
+    index("leads_email_origem_data_idx").on(t.email, t.origem, t.criadoEm),
     uniqueIndex("leads_chave_envio_idx").on(t.chaveEnvio),
   ]
 );
@@ -529,6 +530,10 @@ export const tipoEventoChamadoEnum = pgEnum("tipo_evento_chamado", [
   "abertura", "atualizacao", "resposta",
 ]);
 
+export const estadoOmnisystemEnum = pgEnum("estado_omnisystem", [
+  "triagem", "pendente", "enviando", "enviado", "falhou", "incerto", "descartado",
+]);
+
 export const chamados = pgTable("chamados", {
   id: id(),
   protocolo: varchar("protocolo", { length: 9 }).notNull(),
@@ -541,6 +546,13 @@ export const chamados = pgTable("chamados", {
   criticidade: varchar("criticidade", { length: 20 }).notNull(),
   categoria: varchar("categoria", { length: 32 }).notNull(),
   descricao: text("descricao").notNull(),
+  omnisystemClienteId: integer("omnisystem_cliente_id"),
+  omnisystemId: integer("omnisystem_id"),
+  omnisystemEstado: estadoOmnisystemEnum("omnisystem_estado"),
+  omnisystemDocumento: varchar("omnisystem_documento", { length: 64 }),
+  omnisystemEmailVerificado: boolean("omnisystem_email_verificado"),
+  omnisystemInicio: timestamp("omnisystem_inicio", { withTimezone: true }),
+  omnisystemErroHttp: integer("omnisystem_erro_http"),
   ip: varchar("ip", { length: 64 }),
   status: statusChamadoEnum("status").notNull().default("novo"),
   responsavelId: text("responsavel_id").references(() => usuarios.id, { onDelete: "set null" }),
@@ -551,6 +563,9 @@ export const chamados = pgTable("chamados", {
   uniqueIndex("chamados_chave_abertura_idx").on(t.chaveAbertura),
   index("chamados_status_data_idx").on(t.status, t.criadoEm),
   index("chamados_responsavel_idx").on(t.responsavelId),
+  index("chamados_omnisystem_fila_idx").on(t.omnisystemEstado, t.criadoEm),
+  index("chamados_ip_data_idx").on(t.ip, t.criadoEm),
+  index("chamados_email_data_idx").on(t.email, t.criadoEm),
 ]);
 
 export const chamadoEventos = pgTable("chamado_eventos", {

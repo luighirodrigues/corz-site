@@ -224,7 +224,13 @@ export async function enviarAviso(aviso: Aviso): Promise<boolean> {
     return true;
   } catch (erro) {
     /* Registrado e engolido de propósito: ver a explicação no topo. */
-    console.error("[corz] falha ao enviar o aviso por e-mail", erro);
+    const detalhe = erro && typeof erro === "object"
+      ? {
+          codigo: "code" in erro ? String(erro.code) : undefined,
+          mensagem: erro instanceof Error ? erro.message : "Falha no transporte SMTP",
+        }
+      : { mensagem: String(erro) };
+    console.error("[corz] falha ao enviar o aviso por e-mail", detalhe);
     return false;
   }
 }

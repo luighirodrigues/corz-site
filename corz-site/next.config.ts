@@ -26,8 +26,10 @@ const nextConfig: NextConfig = {
     // o Next recusa otimizar a imagem — é o que impede o site de virar
     // proxy de imagem para terceiros.
     remotePatterns: [
-      { protocol: "https", hostname: "**.corz.com.br" },
-      { protocol: "https", hostname: "**.agenciafleck.com.br" },
+      { protocol: "https", hostname: "corz.com.br" },
+      { protocol: "https", hostname: "www.corz.com.br" },
+      { protocol: "https", hostname: "agenciafleck.com.br" },
+      { protocol: "https", hostname: "www.agenciafleck.com.br" },
     ],
     /**
      * Imagens locais.

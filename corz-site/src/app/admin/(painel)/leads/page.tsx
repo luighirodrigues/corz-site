@@ -3,6 +3,7 @@ import Link from "next/link";
 import { formatarDataHora } from "@/lib/cliente";
 import { buscarLeads, FILTROS_ORIGEM, lerFiltrosLeads, ORIGENS_LEADS } from "@/lib/leads";
 import { temPermissao } from "@/lib/admin/permissoes";
+import ExportarLeads from "./ExportarLeads";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Leads" };
@@ -24,7 +25,6 @@ export default async function PaginaLeads({
   const sessao = await exigirPermissao("leads:ver");
   const filtros = lerFiltrosLeads(await searchParams);
   const leads = await buscarLeads(filtros, 200);
-  const consulta = new URLSearchParams(filtros).toString();
 
   return (
     <div className="space-y-8">
@@ -33,23 +33,25 @@ export default async function PaginaLeads({
           Leads
         </h1>
       </header>
-      <form className="flex flex-wrap items-end gap-3" action="/admin/leads">
-        <label className="grid gap-1 text-sm">
-          Buscar lead
-          <input name="q" defaultValue={filtros.q} maxLength={120} className="rounded-md border border-petroleo/20 bg-white px-3 py-2" />
-        </label>
-        <label className="grid gap-1 text-sm">
-          Origem
-          <select name="origem" defaultValue={filtros.origem} className="rounded-md border border-petroleo/20 bg-white px-3 py-2">
-            <option value="">Todas</option>
-            {FILTROS_ORIGEM.map((origem) => <option key={origem} value={origem}>{ORIGENS_LEADS[origem]}</option>)}
-          </select>
-        </label>
-        <button className="rounded-md bg-[#3f39bd] px-4 py-2 text-sm text-white">Filtrar</button>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <form className="flex flex-wrap items-end gap-3" action="/admin/leads">
+          <label className="grid gap-1 text-sm">
+            Buscar lead
+            <input name="q" defaultValue={filtros.q} maxLength={120} className="rounded-md border border-petroleo/20 bg-white px-3 py-2" />
+          </label>
+          <label className="grid gap-1 text-sm">
+            Origem
+            <select name="origem" defaultValue={filtros.origem} className="rounded-md border border-petroleo/20 bg-white px-3 py-2">
+              <option value="">Todas</option>
+              {FILTROS_ORIGEM.map((origem) => <option key={origem} value={origem}>{ORIGENS_LEADS[origem]}</option>)}
+            </select>
+          </label>
+          <button className="rounded-md bg-[#3f39bd] px-4 py-2 text-sm text-white">Filtrar</button>
+        </form>
         {temPermissao(sessao.cargo, "leads:exportar") && (
-          <a href={`/api/admin/leads/exportar?${consulta}`} className="rounded-md border border-petroleo/20 bg-white px-4 py-2 text-sm">Exportar CSV</a>
+          <ExportarLeads q={filtros.q} origem={filtros.origem} />
         )}
-      </form>
+      </div>
 
       {leads.length === 0 ? (
         <div className="rounded-[10px] border border-dashed border-petroleo/22 bg-branco px-8 py-16 text-center text-[0.9375rem] text-tinta-900/50">

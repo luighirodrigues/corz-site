@@ -1,6 +1,6 @@
 ﻿import "server-only";
 import { z } from "zod";
-import { conferirCsrf, sessaoAtual } from "@/lib/auth";
+import { conferirCsrf, exigirTotpAtual, sessaoAtual } from "@/lib/auth";
 import { ipDoCliente, mesmaOrigem, respostaJson } from "@/lib/requisicao";
 import { ErroAcesso } from "./dados-acesso";
 import { resgatarToken, senhaNova, tokenAcesso } from "./gestao";
@@ -10,18 +10,27 @@ export async function administrar<T>(
   req: Request,
   permissao: Permissao,
   entrada: z.ZodType<T>,
-  acao: (dados: T, autor: { usuarioId: string; ip: string }) => Promise<void>
+  acao: (dados: T, autor: { usuarioId: string; ip: string }) => Promise<void>,
+  opcoes?: { exigirTotp?: boolean }
 ) {
   const sessao = await sessaoAtual();
   if (!sessao) return respostaJson({ ok: false, erro: "Não autenticado." }, 401);
   if (!temPermissao(sessao.cargo, permissao) || !(await conferirCsrf(req))) {
     return respostaJson({ ok: false, erro: "Acesso negado." }, 403);
   }
-  const analise = entrada.safeParse(await req.json().catch(() => null));
+  const bruto = await req.json().catch(() => null);
+  const { codigo, ...corpo } = bruto && typeof bruto === "object" && !Array.isArray(bruto)
+    ? (bruto as Record<string, unknown>)
+    : { codigo: undefined };
+  const analise = entrada.safeParse(bruto && typeof bruto === "object" && !Array.isArray(bruto) ? corpo : bruto);
   if (!analise.success) return respostaJson({ ok: false, erro: "Verifique os dados informados." }, 422);
 
   try {
-    await acao(analise.data, { usuarioId: sessao.usuarioId, ip: await ipDoCliente() });
+    const ip = await ipDoCliente();
+    if (opcoes?.exigirTotp) {
+      await exigirTotpAtual(sessao, codigo, ip);
+    }
+    await acao(analise.data, { usuarioId: sessao.usuarioId, ip });
     return respostaJson({ ok: true });
   } catch (erro) {
     if (erro instanceof ErroAcesso) return respostaJson({ ok: false, erro: erro.message }, erro.status);

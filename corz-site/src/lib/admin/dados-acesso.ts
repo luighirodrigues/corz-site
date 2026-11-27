@@ -106,22 +106,40 @@ export async function limiteDeAcesso(
   tipo: TipoTentativa,
   email: string,
   ip: string
-) {
+): Promise<{ bloqueado: boolean; atrasoMs: number; falhasEmail: number; limiteEmail: number }> {
   await bloquearChaves(transacao, [`acesso:${tipo}:email:${email}`, `acesso:${tipo}:ip:${ip}`]);
-  const desde = new Date(Date.now() - 15 * 60_000);
+  const agora = Date.now();
+  const desde = new Date(agora - 15 * 60_000).toISOString();
+  const desdeSucessoDate = new Date(agora - 7 * 24 * 60 * 60_000);
+  const desdeSucesso = desdeSucessoDate.toISOString();
   const { tentativasPorEmail } = await lerPolitica(transacao);
   const tabela = esquema.tentativasLogin;
   const [contagem] = await transacao.select({
-    porEmail: sql<number>`count(*) filter (where ${tabela.email} = ${email})::int`,
-    porIp: sql<number>`count(*) filter (where ${tabela.ip} = ${ip})::int`,
+    porPar: sql<number>`count(*) filter (where ${tabela.email} = ${email} and ${tabela.ip} = ${ip} and ${tabela.sucesso} = false and ${tabela.criadoEm} > ${desde}::timestamptz)::int`,
+    porEmail: sql<number>`count(*) filter (where ${tabela.email} = ${email} and ${tabela.sucesso} = false and ${tabela.criadoEm} > ${desde}::timestamptz)::int`,
+    porIp: sql<number>`count(*) filter (where ${tabela.ip} = ${ip} and ${tabela.sucesso} = false and ${tabela.criadoEm} > ${desde}::timestamptz)::int`,
+    sucessoRecente: sql<number>`count(*) filter (where ${tabela.email} = ${email} and ${tabela.ip} = ${ip} and ${tabela.sucesso} = true and ${tabela.criadoEm} > ${desdeSucesso}::timestamptz)::int`,
   }).from(tabela).where(and(
     eq(tabela.tipo, tipo),
-    eq(tabela.sucesso, false),
-    gt(tabela.criadoEm, desde),
+    gt(tabela.criadoEm, desdeSucessoDate),
     sql`(${tabela.email} = ${email} or ${tabela.ip} = ${ip})`,
   ));
 
-  return (contagem?.porEmail ?? 0) >= tentativasPorEmail || (contagem?.porIp ?? 0) >= 20;
+  const porPar = contagem?.porPar ?? 0;
+  const porEmail = contagem?.porEmail ?? 0;
+  const porIp = contagem?.porIp ?? 0;
+  const temSucessoRecente = (contagem?.sucessoRecente ?? 0) > 0;
+
+  const bloqueado =
+    porPar >= tentativasPorEmail ||
+    porIp >= 20 ||
+    (!temSucessoRecente && porEmail >= tentativasPorEmail * 4);
+  const atrasoMs =
+    !bloqueado && !temSucessoRecente && porEmail >= tentativasPorEmail
+      ? Math.min(2_500, (porEmail - tentativasPorEmail + 1) * 350)
+      : 0;
+
+  return { bloqueado, atrasoMs, falhasEmail: porEmail, limiteEmail: tentativasPorEmail };
 }
 
 export async function registrarTentativa(

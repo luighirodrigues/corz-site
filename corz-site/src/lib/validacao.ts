@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CATEGORIAS_CHAMADO } from "./categorias-chamado";
 
 /** Limpa espaços e normaliza vazios para undefined. */
 const texto = (max: number) =>
@@ -9,12 +10,80 @@ const texto = (max: number) =>
     .transform((v) => (v === "" ? undefined : v))
     .optional();
 
+/**
+ * Restringe nomes informados em formulários públicos a letras, números,
+ * espaços e pontuação simples, bloqueando URLs, domínios e símbolos que
+ * clientes de e-mail transformam em links clicáveis.
+ */
+const nomePublico = z
+  .string()
+  .trim()
+  .min(2, "Informe seu nome.")
+  .max(160, "Nome muito longo.")
+  .regex(/^[\p{L}\p{N}\s.'-]+$/u, "Use apenas letras, espaços e pontuação simples no nome.")
+  .refine(
+    (v) => !/(?:https?:\/\/|www\.|ftp:|\/\/|\.[a-z]{2,}(?:[.\/\s'-]|$))/i.test(v),
+    "Não inclua links ou endereços no nome."
+  );
+
+const HOSTS_IMAGEM_ARTIGO = new Set([
+  "corz.com.br",
+  "www.corz.com.br",
+  "agenciafleck.com.br",
+  "www.agenciafleck.com.br",
+]);
+
+function hostSiteConfigurado() {
+  try {
+    return process.env.CORZ_ORIGEM_SITE ? new URL(process.env.CORZ_ORIGEM_SITE).hostname.toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+function urlImagemArtigoValida(valor: string) {
+  if (!valor) return true;
+  if (/^\/(?:api\/midias\/[A-Za-z0-9_-]+|(?:fotos|marca)\/[A-Za-z0-9/_-]+\.(?:png|jpe?g|webp|avif|svg))$/.test(valor) && !valor.includes("..")) {
+    return true;
+  }
+  try {
+    const url = new URL(valor);
+    if (url.protocol !== "https:" || url.username || url.password) return false;
+    const hostSite = hostSiteConfigurado();
+    return HOSTS_IMAGEM_ARTIGO.has(url.hostname.toLowerCase()) || (hostSite !== null && url.hostname.toLowerCase() === hostSite);
+  } catch {
+    return false;
+  }
+}
+
+function urlCanonicaArtigoValida(valor: string) {
+  if (!valor) return true;
+  try {
+    const url = new URL(valor);
+    if (url.protocol !== "https:" || url.username || url.password) return false;
+    const host = url.hostname.toLowerCase();
+    const hostSite = hostSiteConfigurado();
+    return host === "corz.com.br" || host === "www.corz.com.br" || (hostSite !== null && host === hostSite);
+  } catch {
+    return false;
+  }
+}
+
+const esquemaUtm = z.object({
+  source: texto(200),
+  medium: texto(200),
+  campaign: texto(200),
+  term: texto(200),
+  content: texto(200),
+  utm_source: texto(200),
+  utm_medium: texto(200),
+  utm_campaign: texto(200),
+  utm_term: texto(200),
+  utm_content: texto(200),
+}).optional();
+
 export const esquemaLead = z.object({
-  nome: z
-    .string()
-    .trim()
-    .min(2, "Informe seu nome.")
-    .max(160, "Nome muito longo."),
+  nome: nomePublico,
   email: z
     .string()
     .trim()
@@ -34,7 +103,7 @@ export const esquemaLead = z.object({
     .enum(["CONTATO", "DIAGNOSTICO", "SUPORTE", "MATERIAL", "NEWSLETTER"])
     .default("CONTATO"),
   pagina: texto(300),
-  utm: z.record(z.string(), z.string().max(200)).optional(),
+  utm: esquemaUtm,
   /**
    * Campo-armadilha. Formulário legítimo nunca preenche. Bot preenche
    * quase sempre — é o filtro mais barato e menos invasivo que existe,
@@ -95,7 +164,7 @@ const linkOpcional = z
   .optional();
 
 export const esquemaCandidatura = z.object({
-  nome: z.string().trim().min(2, "Informe seu nome.").max(160, "Nome muito longo."),
+  nome: nomePublico,
   email: z.string().trim().toLowerCase().email("E-mail inválido.").max(180),
   telefone: texto(40),
   area: z.enum(AREAS_CANDIDATURA, { message: "Escolha uma área." }),
@@ -106,24 +175,13 @@ export const esquemaCandidatura = z.object({
 });
 
 export const esquemaChamado = z.object({
-  nome: z.string().trim().min(2, "Informe seu nome.").max(160),
+  nome: nomePublico,
   email: z.string().trim().toLowerCase().email("E-mail inválido.").max(180),
   telefone: z.string().trim().min(8, "Informe um telefone.").max(40),
   empresa: z.string().trim().min(2, "Informe a empresa.").max(160),
   unidade: texto(160),
   criticidade: z.enum(["parada-total", "degradado", "duvida"]),
-  // Precisa acompanhar a lista do formulário de chamado. Categoria que
-  // existe na tela e não existe aqui vira erro de validação silencioso
-  // para quem estava tentando abrir um chamado urgente.
-  categoria: z.enum([
-    "conectividade",
-    "rede-interna",
-    "cloud",
-    "estacao",
-    "telefonia",
-    "seguranca",
-    "outro",
-  ]),
+  categoria: z.enum(Object.keys(CATEGORIAS_CHAMADO) as (keyof typeof CATEGORIAS_CHAMADO)[]),
   descricao: z
     .string()
     .trim()
@@ -134,7 +192,7 @@ export const esquemaChamado = z.object({
 
 export const esquemaAssinatura = z.object({
   email: z.string().trim().toLowerCase().email("E-mail inválido.").max(180),
-  nome: texto(160),
+  nome: nomePublico.optional().or(z.literal("").transform(() => undefined)),
   site: z.string().max(0).optional(),
 });
 
@@ -181,15 +239,33 @@ export const esquemaArtigo = z.object({
   status: z.enum(["RASCUNHO", "EM_REVISAO", "AGENDADO", "PUBLICADO", "ARQUIVADO"]),
   materialId: z.union([z.uuid(), z.literal("")]).optional(),
   agendadoPara: z.string().datetime({ offset: true }).optional().or(z.literal("")),
-  capaUrl: z.string().max(600).optional().or(z.literal("")),
+  capaUrl: z
+    .string()
+    .trim()
+    .max(600)
+    .refine(urlImagemArtigoValida, "Informe uma URL HTTPS permitida ou um caminho de mídia do site.")
+    .optional()
+    .or(z.literal("")),
   capaAlt: texto(240),
   categoriaId: z.string().max(60).optional().or(z.literal("")),
   tags: z.array(z.string().trim().min(1).max(60)).max(12).default([]),
   destaque: z.boolean().default(false),
   seoTitulo: texto(180),
   seoDescricao: z.string().trim().max(320).optional().or(z.literal("")),
-  seoImagem: z.string().max(600).optional().or(z.literal("")),
-  canonical: z.string().max(600).optional().or(z.literal("")),
+  seoImagem: z
+    .string()
+    .trim()
+    .max(600)
+    .refine(urlImagemArtigoValida, "Informe uma URL HTTPS permitida ou um caminho de mídia do site.")
+    .optional()
+    .or(z.literal("")),
+  canonical: z
+    .string()
+    .trim()
+    .max(600)
+    .refine(urlCanonicaArtigoValida, "A URL canônica deve usar HTTPS no domínio do site.")
+    .optional()
+    .or(z.literal("")),
   noindex: z.boolean().default(false),
   faq: z.array(FAQ_ITEM).max(12).default([]),
 });

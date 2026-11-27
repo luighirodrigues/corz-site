@@ -4,8 +4,8 @@ import { and, asc, desc, eq, gt, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db, esquema } from "@/db";
 import { TIPOS_MATERIAIS, type Material } from "@/conteudo/materiais";
-import { ErroAcesso, registrarAuditoria } from "./admin/dados-acesso";
-import { digerir, iguaisEmTempoConstante } from "./cifra";
+import { bloquearChaves, ErroAcesso, registrarAuditoria } from "./admin/dados-acesso";
+import { digerir, iguaisEmTempoConstante, subchave } from "./cifra";
 import { lerMidia } from "./midias";
 import { enfileirarAviso } from "./notificacoes";
 import type { esquemaLeadMaterial } from "./validacao";
@@ -118,9 +118,7 @@ export async function salvarMaterial(
 }
 
 function assinarResgate(leadId: string) {
-  const segredo = process.env.CIFRA_SEGREDO;
-  if (!segredo) throw new Error("CIFRA_SEGREDO não configurado.");
-  return createHmac("sha256", segredo).update(`corz:material:v1:${leadId}`).digest("base64url");
+  return createHmac("sha256", subchave("material")).update(`corz:material:v1:${leadId}`).digest("base64url");
 }
 
 function linkDownload(leadId: string) {
@@ -149,20 +147,30 @@ export async function gravarLeadMaterial(
       aceite,
     }));
     const agora = new Date();
+    await bloquearChaves(tx, [`chave-envio:${chaveEnvio}`, `email-material:${email}`]);
+    const [anterior] = await tx.select({ id: leads.id, resumoEnvio: leads.resumoEnvio, expiraEm: resgatesMateriais.expiraEm })
+      .from(leads).leftJoin(resgatesMateriais, eq(resgatesMateriais.leadId, leads.id)).where(eq(leads.chaveEnvio, chaveEnvio));
+    if (anterior) {
+      if (anterior.resumoEnvio !== resumoEnvio) return { estado: "conflito" } as const;
+      if (!anterior.expiraEm || anterior.expiraEm <= agora) return { estado: "expirado" } as const;
+      return { estado: "existente", id: anterior.id, download: linkDownload(anterior.id) } as const;
+    }
+
+    const desde = new Date(agora.getTime() - 24 * 60 * 60_000);
+    const [recente] = await tx.select({ id: leads.id }).from(leads).where(and(
+      eq(leads.email, email),
+      inArray(leads.origem, ["CHECKLIST", "MATERIAL"]),
+      gt(leads.criadoEm, desde),
+    )).limit(1);
+    if (recente) return { estado: "limite" } as const;
+
     const [novo] = await tx.insert(leads).values({
       ...dadosLead,
       materialSlug: material.slug,
       interesse: material.titulo,
       chaveEnvio, resumoEnvio, aceiteEm: agora, ip,
     }).onConflictDoNothing({ target: leads.chaveEnvio }).returning({ id: leads.id });
-
-    if (!novo) {
-      const [anterior] = await tx.select({ id: leads.id, resumoEnvio: leads.resumoEnvio, expiraEm: resgatesMateriais.expiraEm })
-        .from(leads).leftJoin(resgatesMateriais, eq(resgatesMateriais.leadId, leads.id)).where(eq(leads.chaveEnvio, chaveEnvio));
-      if (anterior?.resumoEnvio !== resumoEnvio) return { estado: "conflito" } as const;
-      if (!anterior.expiraEm || anterior.expiraEm <= agora) return { estado: "expirado" } as const;
-      return { estado: "existente", id: anterior.id, download: linkDownload(anterior.id) } as const;
-    }
+    if (!novo) return { estado: "conflito" } as const;
 
     const download = linkDownload(novo.id);
     await tx.insert(resgatesMateriais).values({

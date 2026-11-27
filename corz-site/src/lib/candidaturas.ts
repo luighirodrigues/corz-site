@@ -3,7 +3,7 @@ import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, esquema } from "@/db";
 import { lerPolitica, registrarAuditoria, type Transacao } from "@/lib/admin/dados-acesso";
-import { iguaisEmTempoConstante } from "@/lib/cifra";
+import { iguaisEmTempoConstante, subchave } from "@/lib/cifra";
 import { origensPublicas } from "@/lib/dominios";
 import { enfileirarAviso } from "@/lib/notificacoes";
 import { arquivoSftp } from "@/lib/sftp";
@@ -84,7 +84,8 @@ async function confirmar(tx: Transacao, candidatura: Candidatura) {
   const config = await lerAvisosCandidatura(tx);
   if (!config.ativo) return null;
   const chave = candidaturaAvisoChave(id);
-  const href = new URL(`/admin/curriculos/${id}`, origensPublicas().site).href;
+  const origens = origensPublicas();
+  const href = new URL(`/admin/curriculos/${id}`, (origens.painel ?? origens.site).origin).href;
   await enfileirarAviso(tx, chave, {
     para: [...new Set([config.rh, ...config.outros].map((email) => email.toLowerCase()))].join(", "),
     assunto: "[CORZ] Nova candidatura",
@@ -208,9 +209,7 @@ export async function manterCandidaturas() {
 }
 
 function assinaturaArquivo(id: string, sessaoId: string, expira: number) {
-  const segredo = process.env.CIFRA_SEGREDO;
-  if (!segredo) throw new Error("CIFRA_SEGREDO não configurado.");
-  return createHmac("sha256", segredo).update(`curriculo:${sessaoId}:${id}:${expira}`).digest("base64url");
+  return createHmac("sha256", subchave("curriculo")).update(`curriculo:${sessaoId}:${id}:${expira}`).digest("base64url");
 }
 
 export function linkCurriculo(id: string, sessaoId: string) {

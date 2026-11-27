@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq, gt, inArray } from "drizzle-orm";
 import type { z } from "zod";
 import { db, esquema } from "@/db";
+import { bloquearChaves } from "./admin/dados-acesso";
 import { enfileirarAviso } from "./notificacoes";
 import type { esquemaLeadChecklist } from "./validacao";
 
@@ -11,6 +12,8 @@ export const MATERIAL_CHECKLIST = {
 } as const;
 
 export const checklistAvisoChave = (id: string) => `checklist:${id}`;
+
+export class ErroLimiteChecklist extends Error {}
 
 export async function gravarLeadChecklist(
   dados: z.infer<typeof esquemaLeadChecklist>,
@@ -40,21 +43,33 @@ export async function gravarLeadChecklist(
   const resumoEnvio = createHash("sha256").update(JSON.stringify(registro)).digest("hex");
 
   return db.transaction(async (tx) => {
-    const [novo] = await tx.insert(esquema.leads)
-      .values({ ...registro, chaveEnvio, resumoEnvio, aceiteEm: new Date(), ip })
-      .onConflictDoNothing({ target: esquema.leads.chaveEnvio })
-      .returning({ id: esquema.leads.id });
+    await bloquearChaves(tx, [`chave-envio:${chaveEnvio}`, `email-material:${dados.email}`]);
+    const [anterior] = await tx.select({
+      id: esquema.leads.id,
+      resumoEnvio: esquema.leads.resumoEnvio,
+    }).from(esquema.leads).where(eq(esquema.leads.chaveEnvio, chaveEnvio));
 
     let lead: { id: string; novo: boolean };
-    if (novo) {
-      lead = { ...novo, novo: true };
-    } else {
-      const [anterior] = await tx.select({
-        id: esquema.leads.id,
-        resumoEnvio: esquema.leads.resumoEnvio,
-      }).from(esquema.leads).where(eq(esquema.leads.chaveEnvio, chaveEnvio));
-      if (anterior?.resumoEnvio !== resumoEnvio) return null;
+    if (anterior) {
+      if (anterior.resumoEnvio !== resumoEnvio) return null;
       lead = { id: anterior.id, novo: false };
+    } else {
+      const desde = new Date(Date.now() - 24 * 60 * 60_000);
+      const [recente] = await tx.select({ id: esquema.leads.id }).from(esquema.leads).where(and(
+        eq(esquema.leads.email, dados.email),
+        inArray(esquema.leads.origem, ["CHECKLIST", "MATERIAL"]),
+        gt(esquema.leads.criadoEm, desde),
+      )).limit(1);
+      if (recente) {
+        throw new ErroLimiteChecklist("Já enviamos um material para este e-mail nas últimas 24 horas. Confira sua caixa de entrada ou spam.");
+      }
+
+      const [novo] = await tx.insert(esquema.leads)
+        .values({ ...registro, chaveEnvio, resumoEnvio, aceiteEm: new Date(), ip })
+        .onConflictDoNothing({ target: esquema.leads.chaveEnvio })
+        .returning({ id: esquema.leads.id });
+      if (!novo) return null;
+      lead = { ...novo, novo: true };
     }
 
     /* A chave amarra o envio ao lead, não à requisição: o reenvio do

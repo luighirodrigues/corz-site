@@ -1,10 +1,11 @@
 import { randomInt } from "node:crypto";
 import { alias } from "drizzle-orm/pg-core";
-import { and, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, esquema } from "@/db";
 import { CARGOS, temPermissao } from "@/lib/admin/permissoes";
-import type { Transacao } from "@/lib/admin/dados-acesso";
+import { bloquearChaves, registrarAuditoria, type Transacao } from "@/lib/admin/dados-acesso";
+import { CATEGORIAS_CHAMADO } from "@/lib/categorias-chamado";
 import { enfileirarAviso, reabrirAviso } from "@/lib/notificacoes";
 import type { esquemaChamado } from "@/lib/validacao";
 
@@ -12,6 +13,17 @@ const { chamados, chamadoEventos, notificacoes, usuarios, statusChamadoEnum } = 
 const responsaveis = alias(usuarios, "responsaveis");
 type Abertura = Omit<z.infer<typeof esquemaChamado>, "site">;
 type Status = (typeof statusChamadoEnum.enumValues)[number];
+type VinculoOmnisystem = { clienteId: number; documentoHash: string; emailVerificado?: boolean | null };
+type EntradaAbertura = {
+  nome: string;
+  email: string;
+  telefone: string;
+  empresa: string;
+  unidade: string | null;
+  criticidade: Abertura["criticidade"];
+  categoria: Abertura["categoria"];
+  descricao: string;
+};
 
 export const STATUS_CHAMADOS = statusChamadoEnum.enumValues;
 export const ROTULOS_STATUS = {
@@ -36,7 +48,8 @@ export const CATEGORIA: Record<string, string> = {
   telefonia: "Telefonia e PABX",
   seguranca: "Segurança, firewall ou incidente",
   outro: "Outro assunto",
-} satisfies Record<Abertura["categoria"], string>;
+  ...CATEGORIAS_CHAMADO,
+};
 
 export const entradaAtualizacaoChamado = z.strictObject({
   status: z.enum(STATUS_CHAMADOS).optional(),
@@ -49,9 +62,42 @@ export const entradaRespostaChamado = z.strictObject({
 });
 
 export class ErroChamado extends Error {
-  constructor(message: string, readonly status: 404 | 409 | 422 | 503) {
+  constructor(message: string, readonly status: 404 | 409 | 422 | 429 | 503) {
     super(message);
   }
+}
+
+export function limiteDiarioChamados(env: Record<string, string | undefined> = process.env): number {
+  const bruto = env.CHAMADOS_LIMITE_DIARIO?.trim();
+  if (!bruto || !/^\d+$/.test(bruto)) return 4;
+  const valor = Number(bruto);
+  return Number.isSafeInteger(valor) && valor >= 1 ? valor : 4;
+}
+
+export async function excedeuLimiteDiarioChamado(
+  banco: Pick<typeof db, "select">,
+  ip?: string,
+  email?: string,
+  limite = limiteDiarioChamados(),
+) {
+  const desde = new Date(Date.now() - 24 * 60 * 60_000);
+  const ipLimpo = ip && ip !== "desconhecido" ? ip : undefined;
+  const emailLimpo = email?.trim().toLowerCase() || undefined;
+  if (!ipLimpo && !emailLimpo) return false;
+  const condicao = ipLimpo && emailLimpo
+    ? or(eq(chamados.ip, ipLimpo), eq(chamados.email, emailLimpo))
+    : ipLimpo
+      ? eq(chamados.ip, ipLimpo)
+      : eq(chamados.email, emailLimpo!);
+  const [contagem] = await banco.select({
+    porIp: ipLimpo
+      ? sql<number>`count(*) filter (where ${chamados.ip} = ${ipLimpo})::int`
+      : sql<number>`0`,
+    porEmail: emailLimpo
+      ? sql<number>`count(*) filter (where ${chamados.email} = ${emailLimpo})::int`
+      : sql<number>`0`,
+  }).from(chamados).where(and(gt(chamados.criadoEm, desde), condicao));
+  return (contagem?.porIp ?? 0) >= limite || (contagem?.porEmail ?? 0) >= limite;
 }
 
 export async function resumoFilaChamados() {
@@ -67,8 +113,8 @@ export async function resumoFilaChamados() {
   return { total: totais[0]?.total ?? 0, recentes };
 }
 
-export async function abrirChamado(dados: Abertura, chaveAbertura?: string, ip?: string) {
-  const entrada = {
+function entradaAbertura(dados: Abertura): EntradaAbertura {
+  return {
     nome: dados.nome,
     email: dados.email,
     telefone: dados.telefone,
@@ -78,21 +124,102 @@ export async function abrirChamado(dados: Abertura, chaveAbertura?: string, ip?:
     categoria: dados.categoria,
     descricao: dados.descricao,
   };
+}
+
+/**
+ * Compara o reenvio com o que já foi gravado. A chave de idempotência
+ * protege o registro local; a impressão do documento impede que o mesmo
+ * envio seja reaproveitado para outro CNPJ/CPF.
+ */
+function conferirReenvio(
+  anterior: typeof chamados.$inferSelect,
+  entrada: EntradaAbertura,
+  documentoHash?: string,
+) {
+  if (Object.entries(entrada).some(([campo, valor]) => anterior[campo as keyof EntradaAbertura] !== valor)) {
+    throw new ErroChamado("Este envio já foi gravado com outros dados.", 409);
+  }
+  if (anterior.omnisystemDocumento && anterior.omnisystemDocumento !== documentoHash) {
+    throw new ErroChamado("Este envio já foi gravado com outro documento.", 409);
+  }
+}
+
+/** Reencontra uma abertura já gravada pela chave de idempotência. */
+export async function localizarAberturaChamado(
+  dados: Abertura,
+  chaveAbertura: string,
+  documentoHash?: string,
+) {
+  const [anterior] = await db.select().from(chamados).where(eq(chamados.chaveAbertura, chaveAbertura));
+  if (!anterior) return null;
+  conferirReenvio(anterior, entradaAbertura(dados), documentoHash);
+  return {
+    id: anterior.id,
+    protocolo: anterior.protocolo,
+    chaveAviso: `chamado:abertura:${anterior.id}`,
+    integracao: anterior.omnisystemEstado,
+  };
+}
+
+export async function abrirChamado(
+  dados: Abertura,
+  chaveAbertura?: string,
+  ip?: string,
+  vinculo?: VinculoOmnisystem,
+) {
+  const entrada = entradaAbertura(dados);
+  const integracao = vinculo
+    ? {
+        omnisystemClienteId: vinculo.clienteId,
+        omnisystemDocumento: vinculo.documentoHash,
+        omnisystemEmailVerificado: vinculo.emailVerificado ?? null,
+        omnisystemEstado: "triagem" as const,
+      }
+    : {};
+  const ipValido = ip && ip !== "desconhecido" ? ip : undefined;
   return db.transaction(async (tx) => {
+    await bloquearChaves(tx, [
+      ...(chaveAbertura ? [`chamado:chave:${chaveAbertura}`] : []),
+      ...(ipValido ? [`chamado:diario:ip:${ipValido}`] : []),
+      `chamado:diario:email:${entrada.email}`,
+    ]);
+    if (chaveAbertura) {
+      const [anterior] = await tx.select().from(chamados).where(eq(chamados.chaveAbertura, chaveAbertura));
+      if (anterior) {
+        conferirReenvio(anterior, entrada, vinculo?.documentoHash);
+        return {
+          id: anterior.id,
+          protocolo: anterior.protocolo,
+          chaveAviso: `chamado:abertura:${anterior.id}`,
+          integracao: anterior.omnisystemEstado,
+        };
+      }
+    }
+
+    if (await excedeuLimiteDiarioChamado(tx, ipValido, entrada.email)) {
+      throw new ErroChamado(
+        "Limite diário de abertura de chamados atingido. Se for urgente, ligue para (53) 3027-2698.",
+        429,
+      );
+    }
+
     for (let tentativa = 0; tentativa < 5; tentativa++) {
       const sufixo = randomInt(36 ** 6).toString(36).toUpperCase().padStart(6, "0");
       const protocolo = `CZ-${sufixo}`;
-      const [chamado] = await tx.insert(chamados).values({ ...entrada, ip, chaveAbertura, protocolo })
+      const [chamado] = await tx.insert(chamados).values({ ...entrada, ...integracao, ip, chaveAbertura, protocolo })
         .onConflictDoNothing().returning({ id: chamados.id, criadoEm: chamados.criadoEm });
 
       if (!chamado) {
         if (!chaveAbertura) continue;
         const [anterior] = await tx.select().from(chamados).where(eq(chamados.chaveAbertura, chaveAbertura));
         if (!anterior) continue;
-        if (Object.entries(entrada).some(([campo, valor]) => anterior[campo as keyof typeof entrada] !== valor)) {
-          throw new ErroChamado("Este envio já foi gravado com outros dados.", 409);
-        }
-        return { id: anterior.id, protocolo: anterior.protocolo, chaveAviso: `chamado:abertura:${anterior.id}` };
+        conferirReenvio(anterior, entrada, vinculo?.documentoHash);
+        return {
+          id: anterior.id,
+          protocolo: anterior.protocolo,
+          chaveAviso: `chamado:abertura:${anterior.id}`,
+          integracao: anterior.omnisystemEstado,
+        };
       }
 
       const chaveAviso = `chamado:abertura:${chamado.id}`;
@@ -130,9 +257,42 @@ export async function abrirChamado(dados: Abertura, chaveAbertura?: string, ip?:
         statusNovo: "novo",
         notificacaoChave: chaveAviso,
       });
-      return { id: chamado.id, protocolo, chaveAviso };
+      return {
+        id: chamado.id,
+        protocolo,
+        chaveAviso,
+        integracao: vinculo ? "triagem" as const : null,
+      };
     }
     throw new ErroChamado("Não foi possível gerar o protocolo. Tente novamente.", 503);
+  });
+}
+
+export async function decidirOmnisystemChamado(
+  id: string,
+  autorId: string,
+  acao: "aprovar" | "descartar",
+  ip: string,
+) {
+  return db.transaction(async (tx) => {
+    const atual = await bloquearChamado(tx, id);
+    if (atual.omnisystemEstado !== "triagem" || !atual.omnisystemClienteId) {
+      throw new ErroChamado("Este chamado não está aguardando triagem do Omnisystem.", 409);
+    }
+    const proximoEstado = acao === "aprovar" ? "pendente" as const : "descartado" as const;
+    await tx.update(chamados).set({
+      omnisystemEstado: proximoEstado,
+      atualizadoEm: new Date(),
+    }).where(eq(chamados.id, id));
+    await registrarAuditoria({
+      usuarioId: autorId,
+      acao: acao === "aprovar" ? "aprovar_omnisystem" : "descartar_omnisystem",
+      entidade: "chamado",
+      entidadeId: id,
+      detalhe: { protocolo: atual.protocolo, clienteId: atual.omnisystemClienteId },
+      ip,
+    }, tx);
+    return proximoEstado;
   });
 }
 

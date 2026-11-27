@@ -9,6 +9,8 @@
 
 export const NOME_COOKIE = "corz_sessao";
 export const NOME_CSRF = "corz_csrf";
+export const NOME_COOKIE_SEGURO = "__Host-corz_sessao";
+export const NOME_CSRF_SEGURO = "__Host-corz_csrf";
 
 /** 8 horas de inatividade encerram a sessão. */
 export const OCIOSIDADE_MS = 8 * 60 * 60 * 1000;

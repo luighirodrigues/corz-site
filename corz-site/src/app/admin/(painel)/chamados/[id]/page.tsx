@@ -12,6 +12,15 @@ export const metadata = { title: "Atendimento de chamado" };
 const caixa = "min-w-0 space-y-4 rounded-lg border border-petroleo/15 bg-white p-5";
 const campo = "rounded-md border border-petroleo/20 bg-white px-3 py-2";
 const envio = { pendente: "Na fila", processando: "Enviando", enviado: "E-mail enviado", falhou: "Falha no envio" };
+const estadosOmnisystem = {
+  triagem: "Aguardando triagem da equipe",
+  pendente: "Aguardando envio",
+  enviando: "Enviando",
+  enviado: "Ordem criada",
+  falhou: "Envio recusado",
+  incerto: "Aguardando conferência manual",
+  descartado: "Envio descartado",
+};
 
 export default async function DetalheChamado({ params }: { params: Promise<{ id: string }> }) {
   const sessao = await exigirPermissao("chamados:ver");
@@ -65,10 +74,53 @@ export default async function DetalheChamado({ params }: { params: Promise<{ id:
               ))}
             </ol>
           </section>
-          {podeResponder && <section className={caixa}><FormularioResposta destino={`${destino}/respostas`} /></section>}
+          {podeResponder && (
+            <section className={caixa}>
+              {chamado.omnisystemClienteId && chamado.omnisystemEmailVerificado !== true && (
+                <p role="alert" className="rounded-md border border-alerta/40 bg-alerta/10 px-3 py-2 text-sm text-tinta-900">
+                  {chamado.omnisystemEmailVerificado === false
+                    ? `Atenção: o e-mail informado (${chamado.email}) não corresponde aos contatos cadastrados do cliente #${chamado.omnisystemClienteId} no Omnisystem. Confirme a identidade antes de responder.`
+                    : `Atenção: o e-mail informado (${chamado.email}) ainda não foi confirmado para o cliente #${chamado.omnisystemClienteId} no Omnisystem. Confirme a identidade antes de responder.`}
+                </p>
+              )}
+              <FormularioResposta destino={`${destino}/respostas`} />
+            </section>
+          )}
         </div>
 
         <aside className="space-y-6">
+          {chamado.omnisystemEstado && (
+            <section className={caixa} aria-labelledby="integracao-chamado">
+              <h2 id="integracao-chamado" className="text-lg font-semibold">Omnisystem</h2>
+              <p className="text-sm">{estadosOmnisystem[chamado.omnisystemEstado]}</p>
+              {chamado.omnisystemClienteId && <p className="text-sm">Cliente #{chamado.omnisystemClienteId}</p>}
+              {chamado.omnisystemId && <p className="text-sm">Ordem de serviço #{chamado.omnisystemId}</p>}
+              {chamado.omnisystemErroHttp && <p className="text-sm">Resposta HTTP {chamado.omnisystemErroHttp}</p>}
+              {chamado.omnisystemClienteId && chamado.omnisystemEmailVerificado !== true && (
+                <p className="rounded-md border border-alerta/40 bg-alerta/10 px-3 py-2 text-xs text-tinta-900">
+                  {chamado.omnisystemEmailVerificado === false
+                    ? "O e-mail deste chamado não consta nos contatos cadastrados do cliente no Omnisystem."
+                    : "Não foi possível confirmar automaticamente se o e-mail pertence ao cliente vinculado."}
+                </p>
+              )}
+              {chamado.omnisystemEstado === "triagem" && podeResponder && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <FormularioGestao
+                    destino={`${destino}/omnisystem`}
+                    rotulo="Aprovar e enviar ao Omnisystem"
+                    confirmacao="Confirma o envio deste chamado para o Omnisystem em nome do cliente vinculado?"
+                    filhos={<input type="hidden" name="acao" value="aprovar" />}
+                  />
+                  <FormularioGestao
+                    destino={`${destino}/omnisystem`}
+                    rotulo="Descartar envio"
+                    filhos={<input type="hidden" name="acao" value="descartar" />}
+                  />
+                </div>
+              )}
+              {chamado.omnisystemEstado === "incerto" && <p className="text-sm">Confira as ordens do cliente no Omnisystem antes de criar outra.</p>}
+            </section>
+          )}
           <section className={caixa} aria-labelledby="atendimento-chamado">
             <h2 id="atendimento-chamado" className="text-lg font-semibold">Atendimento</h2>
             <p className="text-sm">{ROTULOS_STATUS[chamado.status]} · {responsavel ?? "Sem responsável"}</p>

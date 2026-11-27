@@ -34,7 +34,7 @@ export default async function Usuarios() {
       <h1 className="font-display text-3xl font-bold">Usuários</h1>
       <section className="space-y-3 rounded-xl border border-[#dadcec] bg-white p-5">
         <h2 className="font-display text-xl font-bold">Convidar usuário</h2>
-        <FormularioGestao destino={DESTINO} rotulo="Enviar convite" limpar filhos={<>
+        <FormularioGestao destino={DESTINO} rotulo="Enviar convite" limpar exigirTotp filhos={<>
           <label className="grid gap-1 text-sm">Nome<input name="nome" autoComplete="name" required maxLength={160} className={CAMPO} /></label>
           <label className="grid gap-1 text-sm">E-mail<input name="email" type="email" required maxLength={180} className={CAMPO} /></label>
           <CampoCargo />
@@ -57,6 +57,7 @@ export default async function Usuarios() {
                 metodo="PATCH"
                 rotulo="Salvar alterações"
                 camposBooleanos={["ativo"]}
+                exigirTotp
                 filhos={<>
                   <input type="hidden" name="id" value={usuario.id} />
                   <CampoCargo inicial={usuario.cargo} />

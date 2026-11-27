@@ -22,7 +22,7 @@ export async function POST(req: Request) {
       ...autor, acao: "alterar_politica", entidade: "politica", entidadeId: "painel",
       detalhe: { de: anterior, para: dados },
     }, transacao);
-  }));
+  }), { exigirTotp: true });
 }
 
 export async function DELETE(req: Request) {

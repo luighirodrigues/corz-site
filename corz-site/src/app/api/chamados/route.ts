@@ -1,9 +1,16 @@
 import { after } from "next/server";
 import { z } from "zod";
-import { abrirChamado, ErroChamado } from "@/lib/chamados";
+import { db } from "@/db";
+import { abrirChamado, ErroChamado, excedeuLimiteDiarioChamado, localizarAberturaChamado } from "@/lib/chamados";
 import { enviarAviso } from "@/lib/email";
 import { processarAviso } from "@/lib/notificacoes";
-import { ipDoCliente, limitar, respostaJson, mesmaOrigem } from "@/lib/requisicao";
+import {
+  consultarClienteOmnisystem,
+  documentoOmnisystem,
+  identificarDocumentoOmnisystem,
+  omnisystemAtivo,
+} from "@/lib/omnisystem";
+import { ErroCorpoGrande, ipDoCliente, lerJsonLimitado, respostaJson, mesmaOrigem } from "@/lib/requisicao";
 import { esquemaChamado, errosDe } from "@/lib/validacao";
 
 export const runtime = "nodejs";
@@ -15,18 +22,14 @@ export async function POST(req: Request) {
   }
 
   const ip = await ipDoCliente();
-  const taxa = limitar(`chamado:${ip}`, { limite: 12, janelaMs: 10 * 60_000 });
-  if (!taxa.permitido) {
-    return respostaJson({
-      ok: false,
-      erro: "Muitas aberturas seguidas. Se for urgente, ligue para (53) 3027-2698.",
-    }, 429);
-  }
 
   let corpo: unknown;
   try {
-    corpo = await req.json();
-  } catch {
+    corpo = await lerJsonLimitado(req);
+  } catch (erro) {
+    if (erro instanceof ErroCorpoGrande) {
+      return respostaJson({ ok: false, erro: "Requisição muito grande." }, 413);
+    }
     return respostaJson({ ok: false, erro: "Requisição inválida." }, 400);
   }
   const analise = esquemaChamado.safeParse(corpo);
@@ -36,11 +39,38 @@ export async function POST(req: Request) {
   const cabecalho = req.headers.get("idempotency-key");
   const chave = z.uuid().optional().safeParse(cabecalho ?? undefined);
   if (!chave.success) return respostaJson({ ok: false, erro: "Identificador de envio inválido." }, 422);
+  const chaveAbertura = chave.data?.toLowerCase();
+  const integrado = omnisystemAtivo();
+  const documento = documentoOmnisystem(z.object({ documento: z.unknown() }).safeParse(corpo).data?.documento);
+  if (integrado && !documento) return respostaJson({ ok: false, erros: { documento: "Informe um CPF ou CNPJ válido." } }, 422);
+  if (integrado && !chaveAbertura) return respostaJson({ ok: false, erro: "Atualize a página e tente novamente." }, 422);
 
   try {
-    const chamado = await abrirChamado(analise.data, chave.data?.toLowerCase(), ip);
+    const documentoHash = documento && chaveAbertura ? identificarDocumentoOmnisystem(documento, chaveAbertura) : undefined;
+    let chamado = chaveAbertura ? await localizarAberturaChamado(analise.data, chaveAbertura, documentoHash) : null;
+    if (!chamado) {
+      if (await excedeuLimiteDiarioChamado(db, ip, analise.data.email)) {
+        return respostaJson({
+          ok: false,
+          erro: "Limite diário de abertura de chamados atingido. Se for urgente, ligue para (53) 3027-2698.",
+        }, 429);
+      }
+      if (integrado && documento && documentoHash) {
+        const cliente = await consultarClienteOmnisystem(documento, analise.data.email).catch(() => null);
+        chamado = cliente
+          ? await abrirChamado(analise.data, chaveAbertura, ip, {
+              clienteId: cliente.id,
+              documentoHash,
+              emailVerificado: cliente.emailVerificado,
+            })
+          : await abrirChamado(analise.data, chaveAbertura, ip);
+      } else {
+        chamado = await abrirChamado(analise.data, chaveAbertura, ip);
+      }
+    }
     after(async () => { await processarAviso(enviarAviso, chamado.chaveAviso); });
-    return respostaJson({ ok: true, protocolo: chamado.protocolo });
+    if (!integrado) return respostaJson({ ok: true, protocolo: chamado.protocolo });
+    return respostaJson({ ok: true, protocolo: chamado.protocolo, integracao: "triagem" }, 202);
   } catch (erro) {
     if (erro instanceof ErroChamado) return respostaJson({ ok: false, erro: erro.message }, erro.status);
     console.error("[corz] Não foi possível gravar a abertura de um chamado.");

@@ -21,6 +21,7 @@ export default async function Integracoes() {
           camposBooleanos={["automatico"]}
           listas={["destinatarios"]}
           agrupamento="destinos"
+          exigirTotp
           filhos={<div className="grid gap-4">
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" name="automatico" value="true" defaultChecked={salesforce.automatico} />
@@ -62,6 +63,7 @@ export default async function Integracoes() {
           rotulo="Salvar avisos"
           camposBooleanos={["ativo"]}
           listas={["outros"]}
+          exigirTotp
           filhos={<div className="grid max-w-lg gap-4">
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" name="ativo" value="true" defaultChecked={aviso.ativo} />

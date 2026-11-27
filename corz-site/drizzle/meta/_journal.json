@@ -64,6 +64,20 @@
       "when": 1795640826372,
       "tag": "0008_materiais_editorial",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795796064028,
+      "tag": "0009_purple_havok",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795812722826,
+      "tag": "0010_furry_gunslinger",
+      "breakpoints": true
     }
   ]
 }

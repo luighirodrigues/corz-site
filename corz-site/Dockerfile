@@ -19,7 +19,8 @@ RUN npm ci
 FROM dependencias AS operacoes
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV MIDIA_DIRETORIO=/app/midia
-RUN mkdir -p /app/midia && chown node:node /app/midia
+RUN rm -rf node_modules/@playwright node_modules/playwright* node_modules/eslint* node_modules/@typescript-eslint \
+  && mkdir -p /app/midia && chown node:node /app/midia
 COPY --chown=node:node . .
 USER node
 CMD ["npm", "run", "db:migrar"]
@@ -61,6 +62,10 @@ RUN mkdir -p /app/midia && chown node:node /app/midia
 COPY --from=construcao /app/public ./public
 COPY --from=construcao --chown=node:node /app/.next/standalone ./
 COPY --from=construcao --chown=node:node /app/.next/static ./.next/static
+COPY --from=construcao /app/drizzle ./drizzle
+COPY --from=construcao /app/scripts/migrar-implantacao.mjs ./scripts/migrar-implantacao.mjs
+COPY --from=dependencias /app/node_modules/drizzle-orm ./node_modules/drizzle-orm
+COPY --from=dependencias /app/node_modules/postgres ./node_modules/postgres
 
 USER node
 
@@ -69,4 +74,4 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD curl -fsS http://127.0.0.1:3000/api/saude || exit 1
 
-CMD ["node", "server.js"]
+CMD ["sh", "-ec", "if [ \"$CORZ_MIGRAR_AO_INICIAR\" = 1 ]; then node scripts/migrar-implantacao.mjs; fi; exec node server.js"]

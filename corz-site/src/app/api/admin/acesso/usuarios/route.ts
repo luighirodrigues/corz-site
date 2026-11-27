@@ -17,9 +17,9 @@ const alteracao = z.object({
 }).refine(({ cargo, ativo }) => cargo !== undefined || ativo !== undefined);
 
 export async function POST(req: Request) {
-  return administrar(req, permissao, convite, convidarConta);
+  return administrar(req, permissao, convite, convidarConta, { exigirTotp: true });
 }
 
 export async function PATCH(req: Request) {
-  return administrar(req, permissao, alteracao, ({ id, ...dados }, autor) => alterarConta({ id }, dados, autor));
+  return administrar(req, permissao, alteracao, ({ id, ...dados }, autor) => alterarConta({ id }, dados, autor), { exigirTotp: true });
 }

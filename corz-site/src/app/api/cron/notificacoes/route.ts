@@ -1,6 +1,7 @@
 import { iguaisEmTempoConstante } from "@/lib/cifra";
 import { manterCandidaturas } from "@/lib/candidaturas";
 import { enviarAviso } from "@/lib/email";
+import { processarFilaOmnisystem } from "@/lib/fila-omnisystem";
 import { processarAviso } from "@/lib/notificacoes";
 import { respostaJson } from "@/lib/requisicao";
 import { enviarSalesforceAutomatico } from "@/lib/salesforce";
@@ -16,9 +17,13 @@ export async function POST(req: Request) {
     return respostaJson({ ok: false }, 401);
   }
   const resultados = await Promise.allSettled(Array.from({ length: 5 }, () => processarAviso(enviarAviso)));
-  const [falhasCurriculos, leadsExpirados] = await Promise.all([
+  const [falhasCurriculos, leadsExpirados, omnisystem] = await Promise.all([
     manterCandidaturas(),
     expirarLeads(),
+    processarFilaOmnisystem().catch(() => {
+      console.error("[corz] Não foi possível processar a fila do Omnisystem.");
+      return null;
+    }),
   ]);
   await enviarSalesforceAutomatico();
   return respostaJson({
@@ -27,5 +32,6 @@ export async function POST(req: Request) {
     falhas: resultados.filter((r) => r.status === "rejected" || r.value === false).length,
     falhasCurriculos,
     leadsExpirados,
+    omnisystem,
   });
 }

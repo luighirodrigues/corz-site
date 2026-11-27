@@ -6,6 +6,7 @@ const databaseUrl = validarBancoDeTeste(process.env.CORZ_TESTE_DATABASE_URL);
 const baseURL = "http://127.0.0.1:3015";
 const smtp = process.env.CORZ_TESTE_SMTP_PORTA;
 const portaSftp = process.env.CORZ_TESTE_SFTP_PORTA;
+const portaOmnisystem = process.env.CORZ_TESTE_OMNISYSTEM_PORTA;
 const standalone = process.env.CORZ_TESTE_E2E_STANDALONE === "1";
 
 export default defineConfig({
@@ -34,6 +35,8 @@ export default defineConfig({
       EMAIL_DESTINO: "site@example.test",
       EMAIL_LEADS: "leads@example.test",
       EMAIL_CHAMADOS: "suporte@example.test",
+      OMNISYSTEM_BASE_URL: portaOmnisystem ? `http://127.0.0.1:${portaOmnisystem}` : "",
+      OMNISYSTEM_API_TOKEN: portaOmnisystem ? "token-apenas-do-teste" : "",
       SFTP_HOST: portaSftp ? "127.0.0.1" : "",
       SFTP_PORTA: portaSftp ?? "",
       SFTP_USUARIO: process.env.CORZ_TESTE_SFTP_USUARIO ?? "",

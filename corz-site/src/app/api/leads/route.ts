@@ -1,9 +1,9 @@
 import { db, esquema } from "@/db";
 import { esquemaLead, esquemaLeadChecklist, esquemaLeadMaterial, errosDe } from "@/lib/validacao";
-import { checklistAvisoChave, gravarLeadChecklist, MATERIAL_CHECKLIST } from "@/lib/checklist";
+import { checklistAvisoChave, ErroLimiteChecklist, gravarLeadChecklist, MATERIAL_CHECKLIST } from "@/lib/checklist";
 import { gravarLeadMaterial } from "@/lib/materiais";
 import { validarHost } from "@/lib/dominios";
-import { ipDoCliente, limitar, respostaJson, mesmaOrigem } from "@/lib/requisicao";
+import { ipDoCliente, lerJsonLimitado, limitar, respostaJson, mesmaOrigem, ErroCorpoGrande } from "@/lib/requisicao";
 import { enviarAviso } from "@/lib/email";
 import { processarAviso } from "@/lib/notificacoes";
 import { z } from "zod";
@@ -104,8 +104,11 @@ async function receber(req: Request, externa: boolean) {
 
   let corpo: unknown;
   try {
-    corpo = await req.json();
-  } catch {
+    corpo = await lerJsonLimitado(req);
+  } catch (erro) {
+    if (erro instanceof ErroCorpoGrande) {
+      return respostaJson({ ok: false, erro: "Requisição muito grande." }, 413);
+    }
     return respostaJson({ ok: false, erro: "Requisição inválida." }, 400);
   }
 
@@ -120,7 +123,10 @@ async function receber(req: Request, externa: boolean) {
     let salvo;
     try {
       salvo = await gravarLeadChecklist(dados, chave.data.toLowerCase(), pagina, ip);
-    } catch {
+    } catch (erro) {
+      if (erro instanceof ErroLimiteChecklist) {
+        return respostaJson({ ok: false, erro: erro.message }, 429);
+      }
       return respostaJson({ ok: false, erro: "Gravação temporariamente indisponível." }, 503);
     }
     if (!salvo) {
@@ -179,6 +185,11 @@ async function receber(req: Request, externa: boolean) {
           return respostaJson({ ok: false, erro: "Este envio já foi gravado com outros dados." }, 409);
         case "expirado":
           return respostaJson({ ok: false, erro: "O link expirou. Envie novamente para gerar outro." }, 410);
+        case "limite":
+          return respostaJson({
+            ok: false,
+            erro: "Já enviamos um material para este e-mail nas últimas 24 horas. Confira sua caixa de entrada ou spam.",
+          }, 429);
       }
     } catch {
       return respostaJson({ ok: false, erro: "Gravação temporariamente indisponível." }, 503);
