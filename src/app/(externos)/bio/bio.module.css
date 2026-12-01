@@ -5,12 +5,28 @@
   --linha: rgb(105 147 227 / 22%);
   --borda: rgb(105 147 227 / 35%);
   --painel: rgb(19 28 54 / 68%);
+  --curva: cubic-bezier(.16,.84,.3,1);
+  isolation: isolate;
   min-height: 100svh;
   overflow-x: clip;
   color: var(--texto);
-  background: radial-gradient(ellipse at 70% 15%, #171944, transparent 58%), #07062c;
+  background: #07062c;
   font: 400 16px/1.5 var(--fonte-corpo), system-ui, sans-serif;
 }
+
+.ambiente {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  isolation: isolate;
+  pointer-events: none;
+  background:
+    radial-gradient(70% 46% at 88% 4%, rgb(61 90 143 / 52%), transparent 70%),
+    radial-gradient(60% 40% at 6% 34%, rgb(46 68 111 / 40%), transparent 72%),
+    radial-gradient(80% 50% at 50% 108%, rgb(105 147 227 / 20%), transparent 70%);
+}
+
+.ambiente > canvas { position: fixed; }
 
 .pagina {
   width: 100%;
@@ -44,6 +60,7 @@
   width: min(112vw, 520px);
   max-width: none;
   height: auto;
+  overflow: visible;
   pointer-events: none;
 }
 
@@ -130,6 +147,53 @@
 
 .rodape { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 18px; margin-top: 25px; padding-top: 17px; border-top: 1px solid var(--linha); color: var(--suave); font-size: 13px; }
 .rodape a { text-decoration: underline; text-underline-offset: 3px; }
+
+@keyframes montarSimbolo {
+  from { opacity: 0; transform: var(--entrada); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes entrarTexto {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes acenderLinks {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .simbolo { transform: translateY(var(--rolagem, 0px)); }
+  .simbolo > g { animation: montarSimbolo 1.25s var(--curva) var(--atraso) both; }
+  .simbolo use {
+    transform: translate(calc(var(--mx, 0) * var(--amplitude)), calc(var(--my, 0) * var(--amplitude)));
+    transition: transform .9s var(--curva);
+  }
+  .esquerda { --entrada: translate(-340px, -170px); --amplitude: 70px; --atraso: .05s; }
+  .direita { --entrada: translate(300px, -200px); --amplitude: -46px; --atraso: .18s; }
+  .base { --entrada: translate(0, 320px); --amplitude: 30px; --atraso: .31s; }
+
+  .abertura h1 { animation: entrarTexto .7s var(--curva) .2s both; }
+  .abertura p { animation: entrarTexto .7s var(--curva) .28s both; }
+  .abertura .estado { animation-delay: .36s; }
+  .conteudo:not(:focus-within) { animation: acenderLinks .6s ease .42s both; }
+
+  .destaque { transition: transform .18s var(--curva); }
+  .destaque:active { transform: scale(.985); }
+  .compartilhar { transition: background-color .2s, transform .15s; }
+  .compartilhar:active { transform: scale(.94); }
+  .linha[href] { transition: background-color .2s; }
+  .linha[href] > svg:last-child, .destaque > span:last-child svg { transition: transform .25s var(--curva), color .2s; }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .linha[href]:hover > svg:last-child, .destaque:hover > span:last-child svg { transform: translate(2px, -2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambiente > canvas { display: none; }
+}
 
 @media (min-width: 600px) {
   .simbolo { right: -112px; top: -30px; }
