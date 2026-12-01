@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { cache } from "react";
+import LuzMarca from "@/components/sistema/LuzMarca";
 import { lerBioPublicada, type Bio } from "@/lib/bio";
 import { origemOficial } from "@/lib/dominios";
 import { AcaoBio } from "./acoes";
 import estilos from "./bio.module.css";
+import { SimboloBio } from "./simbolo";
 
 const BIO = `${origemOficial("bio")}/`;
 const SITE = origemOficial("site");
@@ -99,6 +101,9 @@ export default async function PaginaBio({ searchParams }: { searchParams: Promis
   const [bio, busca] = await Promise.all([publicada(), searchParams]);
   return (
     <div className={estilos.bio}>
+      <div className={estilos.ambiente} aria-hidden="true">
+        <LuzMarca />
+      </div>
       <div className={estilos.pagina}>
         <div className={estilos.lado}>
           <header className={estilos.topo}>
@@ -108,7 +113,7 @@ export default async function PaginaBio({ searchParams }: { searchParams: Promis
             <AcaoBio valor={BIO} rotulo="Compartilhar esta página" compartilhar />
           </header>
           <section className={estilos.abertura}>
-            <Image className={estilos.simbolo} src={`${ASSETS}/simbolo.svg`} width={1931} height={1484} alt="" aria-hidden="true" unoptimized />
+            <SimboloBio arquivo={`${ASSETS}/simbolo.svg`} />
             <h1><span>{saudacao()}</span>{bio.titulo}</h1>
             <p>{bio.descricao}</p>
             {bio.aviso && <p className={estilos.estado}><span aria-hidden="true" />{bio.aviso}</p>}
