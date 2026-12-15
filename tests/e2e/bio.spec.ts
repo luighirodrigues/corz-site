@@ -14,12 +14,12 @@ test("edita links no painel, mantém o rascunho privado e publica na nova ordem"
     select chave, valor, atualizado_em from configuracoes where chave in ${sql(chaves)}
   `;
   const publica = await context.newPage();
-  const origem = new URL(baseURL!);
-  origem.hostname = "bio.localhost";
+  const urlBio = `${baseURL}/bio`;
   const visita = async () => {
-    const resposta = await publica.goto(origem.href);
+    const resposta = await publica.goto(urlBio);
     expect(resposta?.status()).toBe(200);
     expect(resposta?.headers()["x-robots-tag"]).toContain("noindex");
+    await expect(publica.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://corz.com.br/bio");
   };
 
   try {
