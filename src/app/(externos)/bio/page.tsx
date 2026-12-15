@@ -21,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: titulo,
     alternates: {
       canonical: BIO,
-      types: { "text/markdown": [{ url: new URL("/llms.txt", SITE), title: "Resumo da CORZ" }] },
+      types: { "text/markdown": [{ url: `${SITE}/llms.txt`, title: "Resumo da CORZ" }] },
     },
     robots: { index: false, follow: false, nocache: true },
     manifest: `${ASSETS}/site.webmanifest`,

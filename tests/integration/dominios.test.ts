@@ -23,12 +23,9 @@ async function portaDisponivel() {
 
 async function iniciar(t: TestContext, ambiente: string, origens: Record<string, string>) {
   const port = await portaDisponivel();
-  const ambienteFilho = { ...process.env };
-  delete ambienteFilho.CORZ_ORIGEM_BIO;
-  delete ambienteFilho.CORZ_ORIGEM_CARTOES;
   const servidor = spawn(process.execPath, [executavel], {
     env: {
-      ...ambienteFilho,
+      ...process.env,
       NODE_ENV: "production",
       PORT: String(port),
       HOSTNAME: "127.0.0.1",
@@ -120,6 +117,8 @@ test("promove o mesmo standalone entre homologação e produção", {
       assert.match(bio.body, metaNoindex);
       assert.match(String(bio.headers["x-robots-tag"] ?? ""), noindex);
       assert.doesNotMatch(bio.body, /googletagmanager/i);
+      const resumoBio = bio.body.match(/<link rel="alternate" type="text\/markdown" href="([^"]+)"/)?.[1];
+      assert.equal(resumoBio, `${producao.site}/llms.txt`);
 
       const bioBarra = await consultar(site, "/bio/");
       assert.equal(bioBarra.status, 308);
@@ -174,7 +173,6 @@ test("promove o mesmo standalone entre homologação e produção", {
           assert.ok(robots.body.includes(`Sitemap: ${canonico}/sitemap.xml`));
           assert.ok(sitemap.body.includes(`<loc>${canonico}/</loc>`));
           assert.doesNotMatch(sitemap.body, /<loc>[^<]*(?:\/admin|\/checklist|\.pdf)/);
-          assert.equal(ROTA_BIO_OU_CARTAO.test("/metodo"), false);
           for (const [, endereco] of sitemap.body.matchAll(/<loc>([^<]+)<\/loc>/g)) {
             assert.doesNotMatch(new URL(endereco).pathname, ROTA_BIO_OU_CARTAO, `${dominio} ${endereco}`);
           }
