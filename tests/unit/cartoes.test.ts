@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { inflateRawSync } from "node:zlib";
-import { esquemaSlugCartao, telefoneCartao, gerarVCard, criarZip, type DadosCartao } from "../../src/lib/cartoes";
+import { esquemaSlugCartao, telefoneCartao, gerarVCard, criarZip, urlCartao, type DadosCartao } from "../../src/lib/cartoes";
 import { gerarZipCartao } from "../../src/lib/cartao-zip";
 
 const contato: DadosCartao = {
@@ -14,17 +14,21 @@ const contato: DadosCartao = {
 
 test("reserva caminhos internos e aceita slugs canônicos", () => {
   assert.equal(esquemaSlugCartao.safeParse("joares-rodrigues").success, true);
-  for (const slug of ["admin", "bio", "cartoes", "checklist", "lp", "marca", "Álvaro", "foo//bar", "a--b"]) {
+  for (const slug of ["admin", "bio", "cartoes", "checklist", "lp", "marca", "me", "Álvaro", "foo//bar", "a--b"]) {
     assert.equal(esquemaSlugCartao.safeParse(slug).success, false, slug);
   }
 });
 
+test("gera URL pública do cartão no domínio principal", () => {
+  assert.equal(urlCartao("joares"), "https://corz.com.br/me/joares");
+});
+
 test("gera vCard com número internacional, campos escapados e linhas UTF-8 dobradas", () => {
-  const vcard = gerarVCard({ ...contato, cargo: "á".repeat(70), email: "", endereco: "Rua A, 10; sala 2" }, "https://me.corz.com.br/joares");
+  const vcard = gerarVCard({ ...contato, cargo: "á".repeat(70), email: "", endereco: "Rua A, 10; sala 2" }, "https://corz.com.br/me/joares");
   assert.equal(telefoneCartao("+351 912 345 678"), "+351912345678");
   assert.match(vcard, /TEL;TYPE=CELL:\+5553999928300\r\n/);
   assert.ok(vcard.includes("Rua A\\, 10\\; sala 2"));
-  assert.match(vcard, /URL:https:\/\/me\.corz\.com\.br\/joares\r\n/);
+  assert.match(vcard, /URL:https:\/\/corz\.com\.br\/me\/joares\r\n/);
   assert.ok(vcard.split("\r\n").every((linha) => Buffer.byteLength(linha) <= 75));
   assert.match(vcard, /END:VCARD\r\n$/);
 });
@@ -49,11 +53,13 @@ test("empacota página estática, QR, vCard e proteção contra indexação", as
     offset = inicio + tamanho;
   }
   assert.match(arquivos.get("index.html")!.toString(), /&lt;Joares &quot;CORZ&quot;&gt;/);
+  assert.match(arquivos.get("index.html")!.toString(), /<link rel="canonical" href="https:\/\/corz\.com\.br\/me\/joares">/);
   assert.match(arquivos.get("index.html")!.toString(), /noindex, nofollow/);
   assert.match(arquivos.get(".htaccess")!.toString(), /Header set X-Robots-Tag "noindex/);
   assert.match(arquivos.get("_headers")!.toString(), /X-Robots-Tag: noindex/);
   assert.match(arquivos.get("robots.txt")!.toString(), /User-agent: GPTBot[\s\S]+Disallow: \/\s+User-agent: \*\s+Allow: \//);
   assert.match(arquivos.get("contato.vcf")!.toString(), /BEGIN:VCARD/);
+  assert.match(arquivos.get("contato.vcf")!.toString(), /URL:https:\/\/corz\.com\.br\/me\/joares\r\n/);
   assert.match(arquivos.get("qr.svg")!.toString(), /^<svg /);
   assert.equal(arquivos.get("qr.png")!.toString("hex", 0, 8), "89504e470d0a1a0a");
   assert.ok(arquivos.has("logo.svg"));
