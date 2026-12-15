@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { cache, type ComponentProps, type ReactNode } from "react";
 import LuzMarca from "@/components/sistema/LuzMarca";
 import { atalhosCartao, buscarCartaoPublico, gerarQrCartao, gerarVCard, qrWifiCartao, urlCartao } from "@/lib/cartoes";
-import { origensPublicas } from "@/lib/dominios";
+import { origensPublicas, PREFIXO_CARTOES } from "@/lib/dominios";
 import { Compartilhar, CopiarPix, JanelaCartao, TrocarContato } from "./acoes";
 import estilos from "./cartao.module.css";
 import { IconeCartao } from "./icone";
@@ -54,7 +54,7 @@ export default async function CartaoPublico({ params }: Props) {
   const site = origensPublicas().site.href;
   if (!cartao.ativo) redirect(site);
   const { dados } = cartao.publicado;
-  const base = "/" + slug;
+  const base = PREFIXO_CARTOES + "/" + slug;
   const url = urlCartao(slug);
   const atalhos = atalhosCartao(dados);
   const telefones = atalhos.filter(({ endereco }) => endereco.startsWith("tel:"));

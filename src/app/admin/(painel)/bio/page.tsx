@@ -1,6 +1,6 @@
 import { exigirPermissao } from "@/lib/auth";
 import { lerRascunhoBio } from "@/lib/bio";
-import { origensPublicas } from "@/lib/dominios";
+import { CAMINHO_BIO, origensPublicas } from "@/lib/dominios";
 import EditorBio from "./editor";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export default async function AdminBio() {
           <h1 className="font-display text-3xl font-bold">Link da bio</h1>
           <p className="mt-1 text-sm text-[#535678]">Salve as alterações no rascunho e publique quando estiver pronto.</p>
         </div>
-        <a href={origensPublicas().bio.href} target="_blank" rel="noreferrer" className="text-sm text-aco underline underline-offset-4">Abrir bio publicada</a>
+        <a href={new URL(CAMINHO_BIO, origensPublicas().site).href} target="_blank" rel="noreferrer" className="text-sm text-aco underline underline-offset-4">Abrir bio publicada</a>
       </header>
       <EditorBio inicial={inicial} />
     </div>
