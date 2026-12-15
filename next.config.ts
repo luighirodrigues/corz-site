@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
 
   poweredByHeader: false,
 
-  allowedDevOrigins: ["lp.localhost", "bio.localhost", "me.localhost"],
+  allowedDevOrigins: ["lp.localhost"],
 
   // A decisão de canonicalizar a barra passa primeiro pela validação de Host.
   skipTrailingSlashRedirect: true,

@@ -23,8 +23,6 @@ export default defineConfig({
       PORT: "3015",
       CORZ_AMBIENTE: "teste",
       CORZ_ORIGEM_LANDING: "http://lp.localhost:3015",
-      CORZ_ORIGEM_BIO: "http://bio.localhost:3015",
-      CORZ_ORIGEM_CARTOES: "http://me.localhost:3015",
       CIFRA_SEGREDO: Buffer.alloc(32, 7).toString("base64"),
       CRON_SEGREDO: "credencial-de-cron-apenas-dos-testes",
       MIDIA_DIRETORIO: resolve("var/midia-teste"),
