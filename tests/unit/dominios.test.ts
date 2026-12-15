@@ -106,6 +106,7 @@ test("reescreve páginas externas conforme o host validado", () => {
   assert.equal(requisitar("corz.com.br", "/lp/assets/foto.jpg").status, 404);
   assert.equal(requisitar("corz.com.br", "/solucoes/conectividade").status, 308);
   assert.equal(requisitar("lp.corz.com.br", "/checklist").status, 404);
+  assert.equal(requisitar("lp.corz.com.br", "/checklist/corz-checklist-ciberseguranca.pdf").status, 404);
   assert.equal(requisitar("lp.corz.com.br", "/solucoes/conectividade").status, 404);
   assert.equal(requisitar("lp.corz.com.br", "/solucoes/conectividade/").status, 404);
   assert.equal(requisitar("lp.corz.com.br", "/api/leads", "POST").status, 200);
