@@ -23,17 +23,18 @@ async function portaDisponivel() {
 
 async function iniciar(t: TestContext, ambiente: string, origens: Record<string, string>) {
   const port = await portaDisponivel();
+  const ambienteFilho = { ...process.env };
+  delete ambienteFilho.CORZ_ORIGEM_BIO;
+  delete ambienteFilho.CORZ_ORIGEM_CARTOES;
   const servidor = spawn(process.execPath, [executavel], {
     env: {
-      ...process.env,
+      ...ambienteFilho,
       NODE_ENV: "production",
       PORT: String(port),
       HOSTNAME: "127.0.0.1",
       CORZ_AMBIENTE: ambiente,
       CORZ_ORIGEM_SITE: origens.site,
       CORZ_ORIGEM_LANDING: origens.landing,
-      CORZ_ORIGEM_BIO: origens.bio,
-      CORZ_ORIGEM_CARTOES: origens.cartoes,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -83,15 +84,13 @@ async function iniciar(t: TestContext, ambiente: string, origens: Record<string,
 const producao = {
   site: "https://corz.com.br",
   landing: "https://lp.corz.com.br",
-  bio: "https://bio.corz.com.br",
-  cartoes: "https://me.corz.com.br",
 };
 const homologacao = {
   site: "https://site-hml.corz.com.br",
   landing: "https://lp-hml.corz.com.br",
-  bio: "https://bio-hml.corz.com.br",
-  cartoes: "https://me-hml.corz.com.br",
 };
+const HOSTS_ANTIGOS = ["bio.corz.com.br", "me.corz.com.br", "bio-hml.corz.com.br", "me-hml.corz.com.br"];
+const ROTA_BIO_OU_CARTAO = /^\/(?:bio|me)(?:\/|$)/;
 const noindex = /\bnoindex\b/;
 const metaNoindex = /<meta name="robots" content="[^"]*\bnoindex\b/;
 const host = (origem: string) => new URL(origem).host;
@@ -106,7 +105,6 @@ test("promove o mesmo standalone entre homologação e produção", {
       const consultar = await iniciar(subteste, modo, origens);
       const site = host(origens.site);
       const lp = host(origens.landing);
-      const externos = [host(origens.bio), host(origens.cartoes)];
       const indexa = modo === "producao";
 
       const urlImagem = "/_next/image?url=%2Fclientes%2Fmural%2Flifemed.png&w=256&q=75";
@@ -115,18 +113,49 @@ test("promove o mesmo standalone entre homologação e produção", {
       assert.match(imagem.headers["content-type"] ?? "", /^image\//);
       assert.equal((await consultar("desconhecido.test", urlImagem)).status, 421);
 
-      const bio = await consultar(externos[0], "/");
+      const bio = await consultar(site, "/bio");
       assert.equal(bio.status, 200);
       const canonicaBio = bio.body.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
-      assert.equal(canonicaBio && new URL(canonicaBio).href, `${producao.bio}/`);
+      assert.equal(canonicaBio && new URL(canonicaBio).href, `${producao.site}/bio`);
       assert.match(bio.body, metaNoindex);
       assert.match(String(bio.headers["x-robots-tag"] ?? ""), noindex);
-      const bioAsset = "/bio-assets/compartilhar.jpg";
-      const compartir = await consultar(externos[0], bioAsset, { method: "HEAD" });
-      assert.equal(compartir.status, 200);
-      assert.match(String(compartir.headers["x-robots-tag"] ?? ""), noindex);
-      assert.equal((await consultar(site, bioAsset)).status, 404);
-      assert.equal((await consultar(externos[0], "/bio/compartilhar.jpg")).status, 404);
+      assert.doesNotMatch(bio.body, /googletagmanager/i);
+
+      const bioBarra = await consultar(site, "/bio/");
+      assert.equal(bioBarra.status, 308);
+      assert.equal(bioBarra.headers.location, `${origens.site}/bio`);
+      assert.match(String(bioBarra.headers["x-robots-tag"] ?? ""), noindex);
+
+      const bioPost = await consultar(site, "/bio", { method: "POST" });
+      assert.equal(bioPost.status, 404);
+      assert.match(String(bioPost.headers["x-robots-tag"] ?? ""), noindex);
+
+      const compartilhar = await consultar(site, "/bio-assets/compartilhar.jpg", { method: "HEAD" });
+      assert.equal(compartilhar.status, 200);
+      assert.match(String(compartilhar.headers["x-robots-tag"] ?? ""), noindex);
+      const manifest = await consultar(site, "/bio-assets/site.webmanifest");
+      assert.equal(manifest.status, 200);
+      assert.match(String(manifest.headers["x-robots-tag"] ?? ""), noindex);
+      const dadosManifest = JSON.parse(manifest.body);
+      assert.equal(dadosManifest.start_url, "/bio");
+      assert.equal(dadosManifest.scope, "/bio");
+
+      for (const caminho of ["/bio/compartilhar.jpg", "/bio-assets/llms.txt", "/bio/llms.txt", "/%62io"]) {
+        const resposta = await consultar(site, caminho);
+        assert.equal(resposta.status, 404, caminho);
+        assert.match(String(resposta.headers["x-robots-tag"] ?? ""), noindex, caminho);
+      }
+
+      for (const caminho of ["/me/inexistente", "/me/inexistente/qr.svg"]) {
+        const resposta = await consultar(site, caminho);
+        assert.equal(resposta.status, 404, caminho);
+        assert.match(String(resposta.headers["x-robots-tag"] ?? ""), noindex, caminho);
+      }
+      for (const caminho of ["/me", "/%6de/inexistente", "/cartoes/joares"]) {
+        const resposta = await consultar(site, caminho);
+        assert.equal(resposta.status, 404, caminho);
+        assert.match(String(resposta.headers["x-robots-tag"] ?? ""), noindex, caminho);
+      }
 
       for (const [dominio, canonico] of [[site, producao.site], [lp, producao.landing]]) {
         const raiz = await consultar(dominio, "/");
@@ -145,6 +174,10 @@ test("promove o mesmo standalone entre homologação e produção", {
           assert.ok(robots.body.includes(`Sitemap: ${canonico}/sitemap.xml`));
           assert.ok(sitemap.body.includes(`<loc>${canonico}/</loc>`));
           assert.doesNotMatch(sitemap.body, /<loc>[^<]*(?:\/admin|\/checklist|\.pdf)/);
+          assert.equal(ROTA_BIO_OU_CARTAO.test("/metodo"), false);
+          for (const [, endereco] of sitemap.body.matchAll(/<loc>([^<]+)<\/loc>/g)) {
+            assert.doesNotMatch(new URL(endereco).pathname, ROTA_BIO_OU_CARTAO, `${dominio} ${endereco}`);
+          }
           if (dominio === lp) assert.equal(sitemap.body.match(/<loc>/g)?.length, 1);
         } else {
           assert.match(robots.body, /^Disallow: \/$/m);
@@ -152,16 +185,18 @@ test("promove o mesmo standalone entre homologação e produção", {
         }
       }
 
-      for (const dominio of [lp, ...externos]) {
-        assert.equal((await consultar(dominio, "/admin/login")).status, 404);
-        assert.equal((await consultar(dominio, "/api/admin/leads")).status, 404);
-        assert.equal((await consultar(dominio, "/solucoes/conectividade")).status, 404);
+      for (const caminho of ["/admin/login", "/api/admin/leads", "/solucoes/conectividade"]) {
+        assert.equal((await consultar(lp, caminho)).status, 404, caminho);
       }
-      for (const dominio of externos) {
-        const robots = await consultar(dominio, "/robots.txt");
-        assert.match(robots.body, /^Disallow: \/$/m);
-        assert.match(String(robots.headers["x-robots-tag"] ?? ""), noindex);
-        assert.doesNotMatch((await consultar(dominio, "/sitemap.xml")).body, /<loc>/);
+      for (const caminho of ["/bio", "/bio-assets/compartilhar.jpg", "/me/inexistente"]) {
+        const resposta = await consultar(lp, caminho);
+        assert.equal(resposta.status, 404, caminho);
+        assert.match(String(resposta.headers["x-robots-tag"] ?? ""), noindex, caminho);
+      }
+      for (const antigo of HOSTS_ANTIGOS) {
+        for (const caminho of ["/", "/robots.txt", "/sitemap.xml"]) {
+          assert.equal((await consultar(antigo, caminho)).status, 421, `${antigo}${caminho}`);
+        }
       }
 
       const desconhecido = await consultar("desconhecido.test", "/", { headers: { "x-forwarded-host": site } });
