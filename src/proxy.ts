@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { imagemEstaticaInstitucional, indexavelNaRota, rotaDoDominio, sobPrefixo, validarHost } from "@/lib/dominios";
+import { CAMINHO_BIO, imagemEstaticaInstitucional, indexavelNaRota, rotaDoDominio, sobPrefixo, validarHost } from "@/lib/dominios";
 
 /* ------------------------------------------------------------------
    Domínios de medição liberados na política de conteúdo.
@@ -93,7 +93,7 @@ export function proxy(req: NextRequest) {
   }
   const rota = rotaDoDominio(host, caminho, req.method);
   if (rota.tipo === "negar") return rejeitar(host.dominio === "interno" && !host.siteLocal ? 421 : 404);
-  if (rota.tipo === "reescrever" && original.replace(/\/$/, "") !== caminho && original !== "/") {
+  if ((rota.tipo === "reescrever" || caminho === CAMINHO_BIO) && original.replace(/\/$/, "") !== caminho && original !== "/") {
     return rejeitar(404);
   }
 
