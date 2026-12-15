@@ -14,13 +14,10 @@ test("publica cartão por slug, mantém edições privadas e preserva o endereç
   const slug = "cartao-teste-" + id.slice(0, 8);
   const email = slug + "@example.test";
   const senha = "Senha de teste para cartões! 2026";
-  const origem = new URL(baseURL!);
-  origem.hostname = "me.localhost";
-  const url = new URL("/" + slug, origem).href;
+  const urlLocal = new URL("/me/" + slug, baseURL).href;
+  const urlPublica = origemOficial("site") + "/me/" + slug;
   const publica = await context.newPage();
-  const recurso = (caminho: string) => page.request.get("/" + slug + caminho, {
-    headers: { host: origem.host }, maxRedirects: 0,
-  });
+  const recurso = (caminho: string) => page.request.get("/me/" + slug + caminho, { maxRedirects: 0 });
   let fotoId: string | null = null;
 
   try {
@@ -53,30 +50,34 @@ test("publica cartão por slug, mantém edições privadas e preserva o endereç
     await page.getByRole("button", { name: "Salvar rascunho" }).click();
     await page.waitForURL("**/admin/cartoes/" + slug);
 
-    expect((await publica.goto(url))?.status()).toBe(404);
+    expect((await publica.goto(urlLocal))?.status()).toBe(404);
     expect((await recurso("/vcard")).status()).toBe(404);
     expect((await recurso("/foto")).status()).toBe(404);
     await page.getByRole("button", { name: "Publicar cartão" }).click();
     await expect(page.getByRole("status")).toHaveText("Cartão publicado.");
-    const resposta = await publica.goto(url);
+    await expect(page.getByRole("link", { name: "Abrir endereço público" })).toHaveAttribute("href", urlPublica);
+    const resposta = await publica.goto(urlLocal);
     expect(resposta?.status()).toBe(200);
     expect(resposta?.headers()["x-robots-tag"]).toContain("noindex");
     const fotoPublica = await recurso("/foto");
     expect(fotoPublica.status()).toBe(200);
     expect(fotoPublica.headers()["content-type"]).toContain("image/webp");
     await expect(publica.getByRole("heading", { name: "Pessoa de teste" })).toBeVisible();
-    await expect(publica.locator('link[rel="canonical"]')).toHaveAttribute("href", url);
-    await expect(publica.getByRole("link", { name: "Salvar contato" })).toHaveAttribute("href", "/" + slug + "/vcard");
+    await expect(publica.locator('link[rel="canonical"]')).toHaveAttribute("href", urlPublica);
+    await expect(publica.getByRole("link", { name: "Salvar contato" })).toHaveAttribute("href", "/me/" + slug + "/vcard");
     await expect(page.getByLabel("Slug", { exact: true })).toHaveAttribute("readonly", "");
 
     const qr = await recurso("/qr.svg");
     expect(qr.headers()["content-type"]).toContain("image/svg+xml");
-    expect(await qr.text()).toBe(await QRCode.toString(url, { type: "svg", errorCorrectionLevel: "M", width: 1024, margin: 4 }));
+    expect(qr.headers()["x-robots-tag"]).toContain("noindex");
+    expect(await qr.text()).toBe(await QRCode.toString(urlPublica, { type: "svg", errorCorrectionLevel: "M", width: 1024, margin: 4 }));
     const png = await recurso("/qr.png");
     expect((await png.body()).toString("hex", 0, 8)).toBe("89504e470d0a1a0a");
     const vcard = await recurso("/vcard");
     expect(vcard.headers()["content-disposition"]).toContain(slug + ".vcf");
-    expect(await vcard.text()).toContain("EMAIL;TYPE=WORK:contato@example.test");
+    const textoVcard = await vcard.text();
+    expect(textoVcard).toContain("EMAIL;TYPE=WORK:contato@example.test");
+    expect(textoVcard).toContain("URL:" + urlPublica);
     const zip = await page.request.get("/api/admin/cartoes/" + slug + "/cartao.zip");
     expect(zip.headers()["content-type"]).toContain("application/zip");
     expect((await zip.body()).readUInt32LE(0)).toBe(0x04034b50);
