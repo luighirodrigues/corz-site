@@ -1,7 +1,8 @@
+export const CAMINHO_BIO = "/bio";
+export const PREFIXO_CARTOES = "/me";
+
 const ORIGENS_OFICIAIS = {
   site: "https://corz.com.br",
-  bio: "https://bio.corz.com.br",
-  cartoes: "https://me.corz.com.br",
   landing: "https://lp.corz.com.br",
 } as const;
 
@@ -31,8 +32,6 @@ function validarUrlOrigem(bruta: string, nome: string) {
 export function origensPublicas() {
   const configuradas = {
     site: process.env.CORZ_ORIGEM_SITE,
-    bio: process.env.CORZ_ORIGEM_BIO,
-    cartoes: process.env.CORZ_ORIGEM_CARTOES,
     landing: process.env.CORZ_ORIGEM_LANDING,
   };
 
@@ -120,13 +119,13 @@ export function sobPrefixo(caminho: string, prefixo: string) {
   return caminho === prefixo || caminho.startsWith(`${prefixo}/`);
 }
 
-const INTERNOS = ["/bio", "/bio-assets", "/cartoes", "/checklist", "/lp"];
-const RECURSO_BIO = /^\/bio-assets\/(?:apple-touch-icon\.png|compartilhar\.jpg|favicon\.(?:ico|svg)|icon-(?:192|512|maskable-512)\.png|llms\.txt|simbolo\.svg|site\.webmanifest)$/;
+const INTERNOS = ["/cartoes", "/checklist", "/lp"];
+const RECURSO_BIO = /^\/bio-assets\/(?:apple-touch-icon\.png|compartilhar\.jpg|favicon\.(?:ico|svg)|icon-(?:192|512|maskable-512)\.png|simbolo\.svg|site\.webmanifest)$/;
 const INFRA_RECURSOS = [
   "/favicon.ico", "/favicon-32.png", "/icone-192.png", "/icone-512.png",
   "/icone-maskable.png", "/apple-touch-icon.png", "/site.webmanifest",
 ];
-const ROTA_CARTAO = /^\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/(?:vcard|qr\.svg|qr\.png|foto))?$/;
+const ROTA_CARTAO = /^\/me\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/(?:vcard|qr\.svg|qr\.png|foto))?$/;
 
 const IMAGEM_INSTITUCIONAL = /^\/(?:_next\/static\/media|clientes|fotos|gradientes|marca|parceiros)\/(?:[a-z\d_-]+\/)*[a-z\d_.-]+\.(?:png|jpe?g|webp|avif|gif|svg|ico)$/i;
 
@@ -175,6 +174,19 @@ export function rotaDoDominio(host: HostValido, caminho: string, metodo: string)
 
   const institucional = host.dominio === "site" || host.siteLocal;
   if (institucional) {
+    if (sobPrefixo(caminho, CAMINHO_BIO)) {
+      return caminho === CAMINHO_BIO && leitura ? SEGUIR : NEGAR;
+    }
+    if (sobPrefixo(caminho, "/bio-assets")) {
+      return leitura && RECURSO_BIO.test(caminho)
+        ? { tipo: "reescrever", destino: CAMINHO_BIO + caminho.slice("/bio-assets".length) }
+        : NEGAR;
+    }
+    if (sobPrefixo(caminho, PREFIXO_CARTOES)) {
+      return leitura && ROTA_CARTAO.test(caminho)
+        ? { tipo: "reescrever", destino: "/cartoes" + caminho.slice(PREFIXO_CARTOES.length) }
+        : NEGAR;
+    }
     if (INTERNOS.some((prefixo) => sobPrefixo(caminho, prefixo))) return NEGAR;
     if (host.dominio === "site" && process.env.CORZ_ORIGEM_PAINEL?.trim() && (sobPrefixo(caminho, "/admin") || sobPrefixo(caminho, "/api/admin"))) {
       return NEGAR;
@@ -188,9 +200,6 @@ export function rotaDoDominio(host: HostValido, caminho: string, metodo: string)
     if (caminho === "/api/leads" && metodo === "POST") return SEGUIR;
     if (leitura && caminho.startsWith("/lp/")) return SEGUIR;
   }
-  if (host.dominio === "bio" && leitura && RECURSO_BIO.test(caminho)) {
-    return { tipo: "reescrever", destino: `/bio${caminho.slice("/bio-assets".length)}` };
-  }
   if (!leitura || INTERNOS.some((prefixo) => sobPrefixo(caminho, prefixo))) return NEGAR;
 
   if (
@@ -199,18 +208,14 @@ export function rotaDoDominio(host: HostValido, caminho: string, metodo: string)
     caminho.startsWith("/marca/") || INFRA_RECURSOS.includes(caminho)
   ) return SEGUIR;
 
-  if (host.dominio === "bio" && caminho === "/") return { tipo: "reescrever", destino: "/bio" };
   if (host.dominio === "landing" && caminho === "/") return { tipo: "reescrever", destino: "/checklist" };
-  if (host.dominio === "cartoes" && caminho !== "/admin" && ROTA_CARTAO.test(caminho)) {
-    return { tipo: "reescrever", destino: `/cartoes${caminho}` };
-  }
   return NEGAR;
 }
 
 export function indexavelNaRota(host: HostValido | null, caminho: string) {
   return !!host?.indexavel &&
     !caminho.startsWith("/materiais/") &&
-    !["/admin", "/api/admin", "/api/materiais"].some((prefixo) => sobPrefixo(caminho, prefixo));
+    ![CAMINHO_BIO, "/bio-assets", PREFIXO_CARTOES, "/cartoes", "/admin", "/api/admin", "/api/materiais"].some((prefixo) => sobPrefixo(caminho, prefixo));
 }
 
 export function origemOficial(dominio: Dominio) {
