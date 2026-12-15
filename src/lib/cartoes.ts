@@ -4,10 +4,10 @@ import { crc32, deflateRawSync } from "node:zlib";
 import { z } from "zod";
 import { db, esquema } from "@/db";
 import { ErroAcesso, registrarAuditoria } from "@/lib/admin/dados-acesso";
-import { origensPublicas } from "@/lib/dominios";
+import { origensPublicas, PREFIXO_CARTOES } from "@/lib/dominios";
 import { buscarMidia, lerMidia } from "@/lib/midias";
 
-const reservados = new Set(["admin", "api", "bio", "bio-assets", "cartoes", "checklist", "lp", "marca", "novo"]);
+const reservados = new Set(["admin", "api", "bio", "bio-assets", "cartoes", "checklist", "lp", "marca", "me", "novo"]);
 export const esquemaSlugCartao = z.string().min(1).max(64).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
   .refine((slug) => !reservados.has(slug));
 
@@ -157,7 +157,7 @@ export async function publicarCartao({ slug, revisao, ativo }: z.infer<typeof en
 }
 
 export function urlCartao(slug: string) {
-  return new URL("/" + slug, origensPublicas().cartoes).href;
+  return new URL(PREFIXO_CARTOES + "/" + slug, origensPublicas().site).href;
 }
 
 export const ROBOTS_CARTAO = "noindex, nofollow, noarchive, nosnippet, noimageindex";
