@@ -98,6 +98,7 @@ test("publica cartão por slug, mantém edições privadas e preserva o endereç
       const desativado = await recurso(caminho);
       expect(desativado.status()).toBe(307);
       expect(desativado.headers().location).toBe(origemOficial("site") + "/");
+      expect(desativado.headers()["x-robots-tag"]).toContain("noindex");
     }
   } finally {
     await publica.close();
