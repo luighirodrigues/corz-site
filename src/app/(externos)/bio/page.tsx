@@ -3,25 +3,25 @@ import Image from "next/image";
 import { cache } from "react";
 import LuzMarca from "@/components/sistema/LuzMarca";
 import { lerBioPublicada, type Bio } from "@/lib/bio";
-import { origemOficial } from "@/lib/dominios";
+import { CAMINHO_BIO, origemOficial } from "@/lib/dominios";
 import { AcaoBio } from "./acoes";
 import estilos from "./bio.module.css";
 import { SimboloBio } from "./simbolo";
 
-const BIO = `${origemOficial("bio")}/`;
 const SITE = origemOficial("site");
+const BIO = `${SITE}${CAMINHO_BIO}`;
 const ASSETS = "/bio-assets";
 const publicada = cache(lerBioPublicada);
 
 export async function generateMetadata(): Promise<Metadata> {
   const { titulo } = await publicada();
-  const imagem = new URL(`${ASSETS}/compartilhar.jpg`, BIO).href;
+  const imagem = new URL(`${ASSETS}/compartilhar.jpg`, SITE).href;
   return {
     title: { absolute: "CORZ Tecnologia" },
     description: titulo,
     alternates: {
       canonical: BIO,
-      types: { "text/markdown": [{ url: new URL(`${ASSETS}/llms.txt`, BIO), title: "Resumo da CORZ" }] },
+      types: { "text/markdown": [{ url: new URL("/llms.txt", SITE), title: "Resumo da CORZ" }] },
     },
     robots: { index: false, follow: false, nocache: true },
     manifest: `${ASSETS}/site.webmanifest`,
