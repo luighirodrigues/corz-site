@@ -39,15 +39,15 @@ CORZ_TESTE_STANDALONE=1 npm run test:integration
 CORZ_TESTE_E2E_STANDALONE=1 npm run test:e2e
 ```
 
-Em PowerShell, defina as mesmas variáveis com `$env:NOME = 'valor'` e use `$env:DATABASE_URL = $env:CORZ_TESTE_DATABASE_URL` antes da migração. A bateria exige usuário e banco terminados em `_teste` por loopback. A integração do Salesforce usa um servidor HTTP simulado local. O Playwright inicia o aplicativo em `127.0.0.1:3015` e usa subdomínios de `.localhost` para os três hosts externos. As opções de standalone reutilizam o mesmo artefato gerado por `npm run build`.
+Em PowerShell, defina as mesmas variáveis com `$env:NOME = 'valor'` e use `$env:DATABASE_URL = $env:CORZ_TESTE_DATABASE_URL` antes da migração. A bateria exige usuário e banco terminados em `_teste` por loopback. A integração do Salesforce usa um servidor HTTP simulado local. O Playwright inicia o aplicativo em `127.0.0.1:3015` e usa `lp.localhost` para a landing. Bio e cartões são testados no próprio `127.0.0.1:3015`. As opções de standalone reutilizam o mesmo artefato gerado por `npm run build`.
 
 ## Serviços no EasyPanel
 
 1. Crie um PostgreSQL persistente na rede privada do projeto. Use um banco separado para homologação e outro para produção.
 2. Prepare as duas imagens a partir do mesmo commit. No EasyPanel, selecione a branch de homologação, o builder Dockerfile e o caminho de build que contém `package.json` e `Dockerfile`. Na branch publicada de `luighirodrigues/corz-site`, esse caminho é `/`. O último alvo, `producao`, escuta na porta interna 3000. O alvo `operacoes` é executado sob demanda na mesma rede privada.
 3. Monte o mesmo volume persistente em `/app/midia` nas duas imagens. O usuário `node` tem UID 1000. Preserve a propriedade e as permissões na restauração.
-4. Configure TLS no proxy do EasyPanel e associe os cinco domínios do ambiente ao App, incluindo o painel. O proxy deve preservar o `Host` público, substituir os cabeçalhos de encaminhamento recebidos e manter o PostgreSQL e o Node na rede privada. Ajuste `CORZ_PROXIES_CONFIAVEIS` à quantidade de proxies confiáveis da implantação.
-5. Injete as variáveis de `.env.producao.exemplo`. A URL em `DATABASE_URL` aponta para o PostgreSQL interno. Defina `CORZ_AMBIENTE=homologacao` e as cinco `CORZ_ORIGEM_*` de teste. Em `CORZ_ORIGEM_PAINEL`, use o host HTTPS dedicado ao painel, diferente dos demais. Ao promover a mesma imagem, use `CORZ_AMBIENTE=producao` e as origens oficiais. O proxy aplica a política de indexação em execução.
+4. Configure TLS no proxy do EasyPanel e associe os três domínios do ambiente ao App (`corz.com.br`, `lp.corz.com.br` e `painel.corz.com.br`). O proxy deve preservar o `Host` público, substituir os cabeçalhos de encaminhamento recebidos e manter o PostgreSQL e o Node na rede privada. Ajuste `CORZ_PROXIES_CONFIAVEIS` à quantidade de proxies confiáveis da implantação.
+5. Injete as variáveis de `.env.producao.exemplo`. A URL em `DATABASE_URL` aponta para o PostgreSQL interno. Defina `CORZ_AMBIENTE=homologacao` e as três `CORZ_ORIGEM_*` (`SITE`, `LANDING` e `PAINEL`). Em `CORZ_ORIGEM_PAINEL`, use o host HTTPS dedicado ao painel, diferente dos demais. Ao promover a mesma imagem, use `CORZ_AMBIENTE=producao` e as origens oficiais. O proxy aplica a política de indexação em execução.
 6. Antes de subir o App pela primeira vez, rode a migração, a carga inicial e a criação da conta administrativa. O primeiro acesso exige a configuração de 2FA.
 
 ```sh
@@ -65,6 +65,8 @@ A imagem pode ser construída sem credenciais externas. O teste de prontidão do
 No EasyPanel de homologação, `CORZ_MIGRAR_AO_INICIAR=1` permite aplicar as migrações pendentes com a imagem web. O processo só inicia o servidor após a conclusão da migração. Em produção, a rotina padrão usa o alvo `operacoes`.
 
 Depois do deploy, confira em HTTPS que `/admin/login` abre no host do painel e retorna 404 no host institucional. Verifique também que o IP apresentado na auditoria corresponde ao cliente através do proxy do EasyPanel.
+
+Confira ainda que `https://corz.com.br/bio` e `https://corz.com.br/me/<slug>` abrem com `X-Robots-Tag: noindex`, e que `bio.corz.com.br` e `me.corz.com.br` não estão mais associados ao App.
 
 ### Integrações
 
